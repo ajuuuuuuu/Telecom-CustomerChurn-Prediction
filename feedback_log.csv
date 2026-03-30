@@ -1,0 +1,11 @@
+timestamp,tenure,monthly_charges,total_charges,num_products,contract_type,payment_method,internet_service,online_security,tech_support,streaming_tv,feedback_text,sentiment_label,sentiment_compound,sentiment_confidence,prediction,churn_probability,actual_label
+2026-03-30 13:17:21,12,,,,,,,,,,good,Positive,0.4404,0.928,No Churn,0.2829,
+2026-03-30 13:47:38,12,,,,,,,,,,,Neutral,0.0,0.5,No Churn,0.2829,
+2026-03-30 13:57:14,12,,,,,,,,,,The service is cheap but unreliable.,Neutral,-0.06,0.472,No Churn,0.2829,
+2026-03-30 16:40:34,12,,,,,,,,,,,Neutral,0.0,0.5,No Churn,0.2829,
+2026-03-30 17:00:15,12,,,,,,,,,,wonderful i got this service late,Positive,0.5719,1.0,No Churn,0.2829,
+2026-03-30 17:00:16,12,,,,,,,,,,wonderful i got this service late,Positive,0.5719,1.0,No Churn,0.2829,
+2026-03-30 17:00:18,12,,,,,,,,,,wonderful i got this service late,Positive,0.5719,1.0,No Churn,0.2829,
+2026-03-30 17:00:19,12,,,,,,,,,,wonderful i got this service late,Positive,0.5719,1.0,No Churn,0.2829,
+2026-03-30 17:00:20,12,,,,,,,,,,wonderful i got this service late,Positive,0.5719,1.0,No Churn,0.2829,
+2026-03-30 17:00:21,12,,,,,,,,,,wonderful i got this service late,Positive,0.5719,1.0,No Churn,0.2829,

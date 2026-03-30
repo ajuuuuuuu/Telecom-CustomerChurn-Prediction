@@ -590,6 +590,75 @@
     .metric-mid  { color:var(--warn); }
     .metric-low  { color:var(--danger); }
 
+    /* ── SENTIMENT PANEL (sidebar) ── */
+    .sentiment-textarea {
+      background:var(--card); border:1px solid var(--border);
+      border-radius:8px; color:var(--text);
+      padding:10px 12px; font-size:13px; font-family:'Sora',sans-serif;
+      resize:vertical; min-height:72px; width:100%; outline:none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      line-height:1.5;
+    }
+    .sentiment-textarea:focus {
+      border-color:var(--accent);
+      box-shadow: 0 0 0 3px rgba(0,212,255,0.08);
+    }
+    .sentiment-live {
+      display:flex; align-items:center; gap:8px;
+      margin-top:8px; min-height:22px; transition:opacity 0.3s;
+    }
+    .sent-badge {
+      font-family:'Space Mono',monospace; font-size:10px; font-weight:700;
+      letter-spacing:1px; padding:3px 9px; border-radius:100px;
+      border:1px solid; transition: all 0.3s ease;
+    }
+    .sent-badge.positive { color:var(--ok);     border-color:rgba(0,229,160,0.4);  background:rgba(0,229,160,0.1); }
+    .sent-badge.neutral  { color:var(--warn);   border-color:rgba(255,183,0,0.4);  background:rgba(255,183,0,0.1); }
+    .sent-badge.negative { color:var(--danger); border-color:rgba(255,77,109,0.4); background:rgba(255,77,109,0.1); }
+    .sent-score { font-family:'Space Mono',monospace; font-size:11px; color:var(--muted); }
+
+    /* ── SENTIMENT RESULT CARD (content panel) ── */
+    .sentiment-card {
+      background:var(--card); border:1px solid var(--border);
+      border-radius:16px; padding:20px;
+      flex-direction:column; gap:14px;
+      position:relative; overflow:hidden;
+    }
+    .sentiment-card::before {
+      content:''; position:absolute; top:0; left:0; right:0; height:2px;
+      background: linear-gradient(90deg, var(--ok), var(--accent));
+    }
+    .sentiment-card-title {
+      font-size:11px; color:var(--muted); letter-spacing:1.5px;
+      text-transform:uppercase; font-family:'Space Mono',monospace;
+    }
+    .sentiment-row { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
+    .sent-stat {
+      background:var(--surface); border:1px solid var(--border);
+      border-radius:10px; padding:12px 14px;
+      display:flex; flex-direction:column; gap:4px; align-items:flex-start;
+    }
+    .sent-stat-label { font-size:10px; color:var(--muted); letter-spacing:1px; text-transform:uppercase; }
+    .sent-stat-value { font-family:'Space Mono',monospace; font-size:18px; font-weight:700; }
+    .sent-stat-value.positive { color:var(--ok); }
+    .sent-stat-value.neutral  { color:var(--warn); }
+    .sent-stat-value.negative { color:var(--danger); }
+    .sent-stat-value.score    { color:var(--accent); }
+    .sent-bar-row { display:flex; flex-direction:column; gap:6px; }
+    .sent-bar-item { display:flex; align-items:center; gap:10px; }
+    .sent-bar-name { font-size:11px; color:var(--muted); width:52px; flex-shrink:0; }
+    .sent-bar-track { flex:1; height:5px; background:var(--border); border-radius:5px; overflow:hidden; }
+    .sent-bar-fill  { height:100%; border-radius:5px; transition:width 0.8s cubic-bezier(0.4,0,0.2,1); }
+    .sent-bar-fill.pos { background: linear-gradient(90deg, var(--ok), #69ffd6); }
+    .sent-bar-fill.neu { background: linear-gradient(90deg, var(--warn), #ffd966); }
+    .sent-bar-fill.neg { background: linear-gradient(90deg, var(--danger), #ff8fa3); }
+    .sent-bar-pct { font-family:'Space Mono',monospace; font-size:10px; color:var(--muted); width:32px; text-align:right; flex-shrink:0; }
+    .sent-feedback-echo {
+      font-size:12px; color:var(--muted); font-style:italic;
+      border-left:2px solid var(--border); padding-left:10px; line-height:1.5;
+      white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    }
+
     /* ── RESPONSIVE ── */
     @media (max-width: 900px) {
       main { grid-template-columns:1fr; height:auto; }
@@ -801,6 +870,22 @@
       </select>
     </div>
 
+    <div class="section-label">Customer Feedback</div>
+    <div class="field">
+      <label for="feedbackText">Feedback / Comment (optional)</label>
+      <textarea
+        id="feedbackText"
+        class="sentiment-textarea"
+        placeholder="e.g. The service has been unreliable and support never helps…"
+        aria-label="Customer feedback for sentiment analysis"
+        rows="3"
+      ></textarea>
+      <div class="sentiment-live" id="sentimentLive" aria-live="polite">
+        <span class="sent-badge neutral" id="sentBadge">NEUTRAL</span>
+        <span class="sent-score" id="sentScore">Score: 0.00</span>
+      </div>
+    </div>
+
     <button class="predict-btn" id="predictBtn" type="button" aria-busy="false">
       RUN PREDICTION →
     </button>
@@ -944,6 +1029,43 @@
         <div class="insights-grid" id="insightsGrid"></div>
       </div>
 
+      <!-- Sentiment Analysis Result -->
+      <div class="sentiment-card" id="sentimentCard" style="display:none">
+        <div class="sentiment-card-title">🧠 Sentiment Analysis — Customer Feedback</div>
+        <div class="sentiment-row">
+          <div class="sent-stat">
+            <div class="sent-stat-label">Sentiment</div>
+            <div class="sent-stat-value" id="sentResultLabel">—</div>
+          </div>
+          <div class="sent-stat">
+            <div class="sent-stat-label">Compound Score</div>
+            <div class="sent-stat-value score" id="sentResultScore">—</div>
+          </div>
+          <div class="sent-stat">
+            <div class="sent-stat-label">Confidence</div>
+            <div class="sent-stat-value score" id="sentResultConf">—</div>
+          </div>
+        </div>
+        <div class="sent-bar-row">
+          <div class="sent-bar-item">
+            <span class="sent-bar-name">Positive</span>
+            <div class="sent-bar-track"><div class="sent-bar-fill pos" id="sentBarPos" style="width:0%"></div></div>
+            <span class="sent-bar-pct" id="sentPctPos">0%</span>
+          </div>
+          <div class="sent-bar-item">
+            <span class="sent-bar-name">Neutral</span>
+            <div class="sent-bar-track"><div class="sent-bar-fill neu" id="sentBarNeu" style="width:0%"></div></div>
+            <span class="sent-bar-pct" id="sentPctNeu">0%</span>
+          </div>
+          <div class="sent-bar-item">
+            <span class="sent-bar-name">Negative</span>
+            <div class="sent-bar-track"><div class="sent-bar-fill neg" id="sentBarNeg" style="width:0%"></div></div>
+            <span class="sent-bar-pct" id="sentPctNeg">0%</span>
+          </div>
+        </div>
+        <div class="sent-feedback-echo" id="sentFeedbackEcho" style="display:none"></div>
+      </div>
+
       <!-- SHAP Explanation -->
       <div class="shap-card" id="shapCard">
         <div class="shap-header">
@@ -1025,6 +1147,81 @@
   const errorClose    = document.getElementById('errorClose');
   const churnOverlay  = document.getElementById('churnOverlay');
   const driversOverlay= document.getElementById('driversOverlay');
+  const feedbackText  = document.getElementById('feedbackText');
+  const sentBadge     = document.getElementById('sentBadge');
+  const sentScore     = document.getElementById('sentScore');
+
+  // ─────────────────────────────────────────────
+  // Live Sentiment (client-side, zero latency)
+  // ─────────────────────────────────────────────
+  const _POS_WORDS = ['great','excellent','amazing','happy','love','perfect','fast','reliable','recommend','satisfied','awesome','fantastic','worth','improved','quick','good','nice','helpful','friendly','best'];
+  const _NEG_WORDS = ['slow','terrible','worst','awful','frustrating','frustrated','disappointing','disappointed','cancel','leaving','expensive','overcharged','outage','down','broken','unreliable','scam','cheating','switch','no help','wasted','bad','poor','horrible','useless','rude'];
+
+  function clientSentiment(text) {
+    if (!text.trim()) return { compound: 0, label: 'Neutral' };
+    const t = text.toLowerCase();
+    const negated = /\b(not|never|no|don't|doesn't|didn't|won't|isn't|aren't|wasn't)\b/.test(t);
+    let pos = _POS_WORDS.filter(w => t.includes(w)).length;
+    let neg = _NEG_WORDS.filter(w => t.includes(w)).length;
+    if (negated) { const tmp = pos; pos = neg; neg = tmp; }
+    const compound = Math.max(-1, Math.min(1, (pos - neg) / Math.max(pos + neg, 1) * 0.9));
+    const label = compound >= 0.12 ? 'Positive' : compound <= -0.12 ? 'Negative' : 'Neutral';
+    return { compound, label };
+  }
+
+  function updateLiveSentiment() {
+    const text = feedbackText.value;
+    const { compound, label } = clientSentiment(text);
+    const cls = label.toLowerCase();
+    sentBadge.className = `sent-badge ${cls}`;
+    sentBadge.textContent = label.toUpperCase();
+    sentScore.textContent = `Score: ${compound >= 0 ? '+' : ''}${compound.toFixed(2)}`;
+  }
+
+  let _debounceTimer = null;
+  feedbackText.addEventListener('input', () => {
+    clearTimeout(_debounceTimer);
+    _debounceTimer = setTimeout(updateLiveSentiment, 120);
+  });
+
+  // ─────────────────────────────────────────────
+  // Render Sentiment Result Card
+  // ─────────────────────────────────────────────
+  function renderSentimentCard(sent, feedbackRaw) {
+    if (!sent) return;
+    const card = document.getElementById('sentimentCard');
+    card.style.display = 'flex';
+
+    const label = sent.label || 'Neutral';
+    const cls   = label.toLowerCase();
+
+    document.getElementById('sentResultLabel').textContent = label;
+    document.getElementById('sentResultLabel').className   = `sent-stat-value ${cls}`;
+    document.getElementById('sentResultScore').textContent = `${sent.compound >= 0 ? '+' : ''}${sent.compound.toFixed(3)}`;
+    document.getElementById('sentResultConf').textContent  = `${Math.round((sent.confidence || 0.5) * 100)}%`;
+
+    const posP = Math.round((sent.pos || 0) * 100);
+    const neuP = Math.round((sent.neu || 1) * 100);
+    const negP = Math.round((sent.neg || 0) * 100);
+
+    setTimeout(() => {
+      document.getElementById('sentBarPos').style.width = posP + '%';
+      document.getElementById('sentBarNeu').style.width = neuP + '%';
+      document.getElementById('sentBarNeg').style.width = negP + '%';
+    }, 60);
+
+    document.getElementById('sentPctPos').textContent = posP + '%';
+    document.getElementById('sentPctNeu').textContent = neuP + '%';
+    document.getElementById('sentPctNeg').textContent = negP + '%';
+
+    const echo = document.getElementById('sentFeedbackEcho');
+    if (feedbackRaw) {
+      echo.textContent = `"${feedbackRaw}"`;
+      echo.style.display = 'block';
+    } else {
+      echo.style.display = 'none';
+    }
+  }
 
   // ─────────────────────────────────────────────
   // Event wiring — no inline onclick
@@ -1772,6 +1969,9 @@
     const data = getFormData();
     if (!validateForm(data)) return;
 
+    // Attach customer feedback for server-side sentiment analysis
+    data.feedback = (feedbackText.value || '').trim();
+
     setLoading(true);
     errorBanner.classList.remove('visible');
 
@@ -1805,6 +2005,9 @@
       // Slightly different demo values per model to simulate variance
       const modelSeed = { xgboost:1, random_forest:0.9, decision_tree:0.85 }[selectedModel] || 1;
       const mockProb = Math.min(0.98, Math.max(0.02, (Math.random() * 0.6 + 0.2) * modelSeed));
+      // Client-side demo sentiment
+      const feedbackRawDemo = (feedbackText.value || '').trim();
+      const { compound: demoCompound, label: demoLabel } = clientSentiment(feedbackRawDemo);
       result = {
         prediction: mockProb > 0.5 ? 'Churn' : 'No Churn',
         probability: mockProb,
@@ -1819,7 +2022,16 @@
           TechSupport:      -(Math.random() * 0.1).toFixed(4),
           SeniorCitizen:    +(Math.random() * 0.09).toFixed(4),
           MultipleLines:    +(Math.random() * 0.07).toFixed(4),
+          'Customer Sentiment': +(-demoCompound * 0.15).toFixed(4),
         },
+        sentiment: feedbackRawDemo ? {
+          compound:   demoCompound,
+          label:      demoLabel,
+          confidence: Math.min(Math.abs(demoCompound) / 0.5 * 0.6 + 0.4, 1),
+          pos: demoLabel === 'Positive' ? 0.6 : 0.1,
+          neu: demoLabel === 'Neutral'  ? 0.8 : 0.3,
+          neg: demoLabel === 'Negative' ? 0.6 : 0.1,
+        } : null,
       };
       showToast(`⚡ Demo mode (${MODEL_META[selectedModel].label}) — server not connected`);
     }
@@ -1990,6 +2202,15 @@
     renderShapWaterfall(result.importances || {});
     renderRecommendations(data, result.importances || {}, prob);
     renderPerfTable();
+
+    // ── Render Sentiment Card ──
+    const feedbackRaw = (feedbackText.value || '').trim();
+    if (result.sentiment && feedbackRaw) {
+      renderSentimentCard(result.sentiment, feedbackRaw);
+    } else {
+      document.getElementById('sentimentCard').style.display = 'none';
+    }
+
     setLoading(false);
     showToast(isChurn ? '⚠️ High churn risk detected' : '✅ Customer likely retained');
   }
