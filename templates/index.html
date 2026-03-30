@@ -1,0 +1,1141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChurnIQ — Customer Churn Intelligence</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Sora:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg:        #060a12;
+      --surface:   #0d1424;
+      --card:      #111827;
+      --border:    #1e2d45;
+      --accent:    #00d4ff;
+      --accent2:   #7c3aed;
+      --danger:    #ff4d6d;
+      --warn:      #ffb700;
+      --ok:        #00e5a0;
+      --text:      #e8f0fe;
+      --muted:     #5a7299;
+      --glow:      0 0 40px rgba(0,212,255,0.12);
+
+      /* Driver chip colors as variables for JS-free theming */
+      --driver-0: #00d4ff;
+      --driver-1: #7c3aed;
+      --driver-2: #00e5a0;
+      --driver-3: #ffb700;
+      --driver-4: #ff4d6d;
+    }
+
+    *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Sora', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image:
+        linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none; z-index: 0;
+    }
+
+    .orb {
+      position: fixed; border-radius: 50%;
+      filter: blur(120px); pointer-events: none; z-index: 0; opacity: 0.25;
+    }
+    .orb-1 { width:500px; height:500px; background:var(--accent2); top:-150px; left:-150px; }
+    .orb-2 { width:400px; height:400px; background:var(--accent); bottom:-100px; right:-100px; }
+
+    /* ── HEADER ── */
+    header {
+      position: relative; z-index: 10;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 18px 40px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(6,10,18,0.85);
+      backdrop-filter: blur(20px);
+    }
+    .logo { display:flex; align-items:center; gap:12px; }
+    .logo-icon {
+      width:36px; height:36px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius:10px; display:flex; align-items:center; justify-content:center;
+      font-family:'Space Mono',monospace; font-weight:700; font-size:14px; color:#fff;
+      box-shadow: 0 0 20px rgba(0,212,255,0.35);
+    }
+    .logo-text { font-family:'Space Mono',monospace; font-size:18px; font-weight:700; letter-spacing:2px; color:var(--text); }
+    .logo-text span { color: var(--accent); }
+    .header-right { display:flex; align-items:center; gap:16px; }
+    .status-dot {
+      width:8px; height:8px; background:var(--ok); border-radius:50%;
+      box-shadow: 0 0 10px var(--ok); animation: pulse-dot 2s infinite;
+    }
+    @keyframes pulse-dot {
+      0%,100% { opacity:1; transform:scale(1); }
+      50%      { opacity:.5; transform:scale(1.4); }
+    }
+    .status-label { font-size:12px; color:var(--muted); letter-spacing:1px; }
+
+    /* ── LAYOUT ── */
+    main {
+      position:relative; z-index:1;
+      display:grid; grid-template-columns:380px 1fr;
+      height: calc(100vh - 73px);
+    }
+
+    /* ── SIDEBAR ── */
+    .sidebar {
+      background:var(--surface); border-right:1px solid var(--border);
+      overflow-y:auto; padding:28px 24px;
+      display:flex; flex-direction:column; gap:6px;
+    }
+    .sidebar::-webkit-scrollbar { width:4px; }
+    .sidebar::-webkit-scrollbar-thumb { background:var(--border); border-radius:4px; }
+
+    .section-label {
+      font-size:10px; font-weight:600; letter-spacing:2px;
+      color:var(--accent); text-transform:uppercase;
+      margin:16px 0 10px; font-family:'Space Mono',monospace;
+    }
+    .section-label:first-child { margin-top:0; }
+
+    .field-row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .field { display:flex; flex-direction:column; gap:5px; }
+    .field label { font-size:11px; font-weight:500; color:var(--muted); letter-spacing:0.5px; }
+
+    .field input, .field select {
+      background:var(--card); border:1px solid var(--border);
+      border-radius:8px; color:var(--text);
+      padding:9px 12px; font-size:13px; font-family:'Sora',sans-serif;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      appearance:none; -webkit-appearance:none; outline:none; width:100%;
+    }
+    .field input:focus, .field select:focus {
+      border-color:var(--accent);
+      box-shadow: 0 0 0 3px rgba(0,212,255,0.08);
+    }
+    /* Validation states */
+    .field input.invalid { border-color: var(--danger); box-shadow: 0 0 0 3px rgba(255,77,109,0.1); }
+    .field-error { font-size:10px; color:var(--danger); margin-top:2px; display:none; }
+    .field-error.visible { display:block; }
+
+    .field select {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%235a7299' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+      background-repeat:no-repeat; background-position:right 12px center; padding-right:32px;
+    }
+
+    .predict-btn {
+      margin-top:20px; width:100%; padding:14px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border:none; border-radius:12px; color:#fff;
+      font-family:'Space Mono',monospace; font-weight:700; font-size:13px; letter-spacing:2px;
+      cursor:pointer; position:relative; overflow:hidden;
+      transition: transform 0.15s, box-shadow 0.2s;
+      box-shadow: 0 4px 24px rgba(0,212,255,0.2);
+      display:flex; align-items:center; justify-content:center; line-height:1;
+    }
+    .predict-btn::after {
+      content:''; position:absolute; inset:0;
+      background: linear-gradient(135deg, rgba(255,255,255,0.12), transparent);
+    }
+    .predict-btn:hover:not([aria-busy="true"]) { transform:translateY(-2px); box-shadow:0 8px 32px rgba(0,212,255,0.35); }
+    .predict-btn:active:not([aria-busy="true"]) { transform:translateY(0); }
+    .predict-btn[aria-busy="true"] { opacity:0.7; cursor:not-allowed; pointer-events:none; }
+
+    /* ── CONTENT ── */
+    .content {
+      overflow-y:auto; padding:24px 28px;
+      display:flex; flex-direction:column; gap:16px;
+      background:var(--bg); min-width:0;
+    }
+    .content::-webkit-scrollbar { width:4px; }
+    .content::-webkit-scrollbar-thumb { background:var(--border); border-radius:4px; }
+
+    /* ── WELCOME ── */
+    .welcome-state {
+      display:flex; flex-direction:column;
+      align-items:center; justify-content:center;
+      height:100%; gap:16px; text-align:center; opacity:0.4;
+    }
+    .welcome-state svg { opacity:0.5; }
+    .welcome-state h3 { font-size:20px; font-weight:600; }
+    .welcome-state p { font-size:14px; color:var(--muted); max-width:300px; line-height:1.6; }
+
+    /* ── RESULTS ── */
+    .results-grid { display:none; flex-direction:column; gap:16px; }
+    .results-grid.visible { display:flex; }
+
+    /* Stale overlay shown during re-runs */
+    .results-overlay {
+      display:none; position:absolute; inset:0;
+      background:rgba(6,10,18,0.6); backdrop-filter:blur(4px);
+      z-index:20; align-items:center; justify-content:center;
+      border-radius:16px;
+    }
+    .results-overlay.visible { display:flex; }
+    .results-overlay-inner {
+      font-family:'Space Mono',monospace; font-size:13px;
+      color:var(--accent); letter-spacing:2px;
+      display:flex; align-items:center; gap:10px;
+    }
+    .spinner {
+      width:18px; height:18px; border:2px solid var(--border);
+      border-top-color:var(--accent); border-radius:50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform:rotate(360deg); } }
+
+    /* Error banner */
+    .error-banner {
+      display:none; align-items:center; gap:12px;
+      background:rgba(255,77,109,0.08); border:1px solid rgba(255,77,109,0.25);
+      border-radius:12px; padding:14px 18px; font-size:13px; color:var(--danger);
+    }
+    .error-banner.visible { display:flex; }
+    .error-banner-icon { font-size:16px; flex-shrink:0; }
+    .error-banner-msg { flex:1; }
+    .error-banner-close {
+      background:none; border:none; color:var(--muted); cursor:pointer; font-size:16px; padding:0 4px;
+    }
+    .error-banner-close:hover { color:var(--text); }
+
+    /* ── TOP ROW ── */
+    .top-row { display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px; }
+
+    .hero-card {
+      background:var(--card); border:1px solid var(--border);
+      border-radius:16px; padding:22px; position:relative; overflow:hidden;
+      display:flex; flex-direction:column; justify-content:space-between; min-height:160px;
+    }
+    .hero-card::before {
+      content:''; position:absolute; top:0; left:0; right:0; height:2px;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+    }
+    .hero-verdict {
+      font-family:'Space Mono',monospace; font-size:26px; font-weight:700; line-height:1.1;
+    }
+    .hero-verdict.churn   { color:var(--danger); text-shadow:0 0 30px rgba(255,77,109,0.4); }
+    .hero-verdict.no-churn{ color:var(--ok);     text-shadow:0 0 30px rgba(0,229,160,0.4); }
+    .hero-sub { font-size:12px; color:var(--muted); letter-spacing:1px; text-transform:uppercase; margin-top:4px; }
+
+    /* Verdict icon for colorblind accessibility */
+    .verdict-icon { font-size:20px; margin-right:8px; }
+
+    .risk-pill {
+      display:inline-flex; align-items:center; gap:8px;
+      padding:7px 14px; border-radius:100px;
+      font-size:12px; font-weight:600;
+      font-family:'Space Mono',monospace; letter-spacing:1px; width:fit-content;
+    }
+    .risk-pill.high   { background:rgba(255,77,109,0.15); color:var(--danger); border:1px solid rgba(255,77,109,0.3); }
+    .risk-pill.medium { background:rgba(255,183,0,0.15);  color:var(--warn);   border:1px solid rgba(255,183,0,0.3); }
+    .risk-pill.low    { background:rgba(0,229,160,0.15);  color:var(--ok);     border:1px solid rgba(0,229,160,0.3); }
+    .risk-pill-icon   { font-size:13px; }
+
+    /* Arc meter */
+    .meter-card {
+      background:var(--card); border:1px solid var(--border);
+      border-radius:16px; padding:22px;
+      display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px;
+    }
+    .meter-label { font-size:11px; color:var(--muted); letter-spacing:1.5px; text-transform:uppercase; font-family:'Space Mono',monospace; }
+    .arc-wrap { position:relative; width:130px; height:75px; }
+    .arc-wrap svg { overflow:visible; }
+    .arc-pct {
+      position:absolute; bottom:0; left:50%; transform:translateX(-50%);
+      font-family:'Space Mono',monospace; font-size:24px; font-weight:700; color:var(--accent);
+    }
+
+    /* Confidence bars */
+    .conf-card {
+      background:var(--card); border:1px solid var(--border);
+      border-radius:16px; padding:22px;
+      display:flex; flex-direction:column; gap:12px;
+    }
+    .conf-title { font-size:11px; color:var(--muted); letter-spacing:1.5px; text-transform:uppercase; font-family:'Space Mono',monospace; }
+    .conf-bars  { display:flex; flex-direction:column; gap:12px; }
+    .conf-row   { display:flex; flex-direction:column; gap:5px; }
+    .conf-row-head { display:flex; justify-content:space-between; align-items:center; }
+    .conf-row-name { font-size:12px; color:var(--text); }
+    .conf-row-val  { font-size:12px; font-family:'Space Mono',monospace; color:var(--accent); }
+    .bar-track { height:6px; background:var(--border); border-radius:6px; overflow:hidden; }
+    .bar-fill  { height:100%; border-radius:6px; transition:width 0.8s cubic-bezier(0.4,0,0.2,1); }
+    .bar-fill.churn-fill    { background: linear-gradient(90deg, var(--danger), #ff8fa3); }
+    .bar-fill.no-churn-fill { background: linear-gradient(90deg, var(--ok), #69ffd6); }
+
+    /* ── CHARTS ROW ── */
+    .charts-row { display:grid; grid-template-columns:5fr 7fr; gap:14px; min-width:0; }
+
+    .chart-card {
+      background:var(--card); border:1px solid var(--border);
+      border-radius:16px; padding:20px; min-width:0; overflow:hidden;
+      position:relative; /* for overlay */
+    }
+    .chart-card-title {
+      font-size:11px; color:var(--muted); letter-spacing:1px;
+      text-transform:uppercase; font-family:'Space Mono',monospace; margin-bottom:14px;
+    }
+
+    /* Churn donut */
+    .churn-donut-wrap { display:flex; align-items:center; gap:10px; height:180px; }
+    .churn-canvas-wrap { flex:1; position:relative; height:100%; min-width:0; }
+
+    /* Side stat chips — CSS classes replace inline styles */
+    .side-stat {
+      display:flex; flex-direction:column; align-items:center; justify-content:center;
+      width:58px; flex-shrink:0; gap:5px; padding:8px 6px;
+      border-radius:10px; transition:all 0.25s ease;
+      border:1px solid; /* color set via data-color attr + CSS vars */
+    }
+    .side-stat[data-color="ok"]    { border-color:rgba(0,229,160,0.2);  background:rgba(0,229,160,0.05); }
+    .side-stat[data-color="danger"]{ border-color:rgba(255,77,109,0.2); background:rgba(255,77,109,0.05); }
+    .side-stat .stat-dot  { width:8px; height:8px; border-radius:50%; }
+    .side-stat[data-color="ok"]     .stat-dot { background:var(--ok);     box-shadow:0 0 8px rgba(0,229,160,0.6); }
+    .side-stat[data-color="danger"] .stat-dot { background:var(--danger); box-shadow:0 0 8px rgba(255,77,109,0.6); }
+    .side-stat .stat-pct  { font-family:'Space Mono',monospace; font-size:16px; font-weight:700; line-height:1; transition:transform 0.2s; }
+    .side-stat[data-color="ok"]     .stat-pct { color:var(--ok); }
+    .side-stat[data-color="danger"] .stat-pct { color:var(--danger); }
+    .side-stat .stat-lbl  { font-size:9px; color:var(--muted); letter-spacing:0.5px; text-align:center; line-height:1.4; }
+
+    /* Hover states for side stats — CSS classes, no inline manipulation */
+    .side-stat.hovered[data-color="ok"]    { border-color:rgba(0,229,160,0.7);  background:rgba(0,229,160,0.12);  transform:scale(1.06); }
+    .side-stat.hovered[data-color="danger"]{ border-color:rgba(255,77,109,0.7); background:rgba(255,77,109,0.12); transform:scale(1.06); }
+    .side-stat.dimmed { opacity:0.4; transform:scale(0.96); }
+
+    /* Center hover label (shared between both donuts) */
+    .donut-hover-label {
+      position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+      text-align:center; pointer-events:none;
+      opacity:0; transition:opacity 0.2s;
+    }
+    .donut-hover-label.visible { opacity:1; }
+    .donut-hover-pct  { font-family:'Space Mono',monospace; font-size:18px; font-weight:700; color:var(--text); line-height:1; }
+    .donut-hover-name { font-size:9px; color:var(--muted); letter-spacing:1px; margin-top:4px; text-transform:uppercase; max-width:70px; }
+
+    /* Driver donut */
+    .driver-donut-wrap { display:flex; align-items:center; gap:8px; height:180px; min-width:0; }
+    .driver-labels { display:flex; flex-direction:column; justify-content:center; gap:6px; width:82px; flex-shrink:0; min-width:0; }
+    .driver-canvas-wrap { flex:1; position:relative; height:100%; min-width:0; }
+
+    /* Driver chips — CSS classes, colors via CSS custom property */
+    .driver-chip {
+      display:flex; align-items:center; gap:5px; padding:5px 6px;
+      border-radius:7px; transition:all 0.2s ease;
+      border:1px solid color-mix(in srgb, var(--chip-color) 20%, transparent);
+      background: color-mix(in srgb, var(--chip-color) 5%, transparent);
+    }
+    .driver-chip.hovered { transform:scale(1.06); border-color:color-mix(in srgb, var(--chip-color) 60%, transparent); background:color-mix(in srgb, var(--chip-color) 13%, transparent); }
+    .driver-chip.dimmed  { opacity:0.35; transform:scale(0.95); }
+    .driver-chip-dot  { width:6px; height:6px; border-radius:50%; background:var(--chip-color); flex-shrink:0; }
+    .driver-chip-text { display:flex; flex-direction:column; gap:1px; min-width:0; }
+    .driver-chip-pct  { font-family:'Space Mono',monospace; font-size:11px; font-weight:700; color:var(--chip-color); line-height:1; }
+    .driver-chip-name { font-size:8px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:62px; }
+
+    /* ── INSIGHTS ── */
+    .insights-card { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:20px; }
+    .insights-title { font-size:11px; color:var(--muted); letter-spacing:1.5px; text-transform:uppercase; font-family:'Space Mono',monospace; margin-bottom:14px; }
+    .insights-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+    .insight-chip {
+      background:var(--surface); border:1px solid var(--border);
+      border-radius:10px; padding:11px 13px;
+      display:flex; align-items:center; gap:10px; transition:border-color 0.2s;
+    }
+    .insight-chip:hover { border-color:var(--accent); }
+    .insight-icon { width:30px; height:30px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:13px; flex-shrink:0; }
+    .insight-text { display:flex; flex-direction:column; gap:2px; min-width:0; }
+    .insight-name { font-size:11px; color:var(--muted); }
+    .insight-val  { font-size:12px; font-weight:600; font-family:'Space Mono',monospace; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+    /* ── TOAST ── */
+    .toast {
+      position:fixed; bottom:28px; right:28px;
+      background:var(--card); border:1px solid var(--border);
+      border-radius:12px; padding:14px 20px; font-size:13px; color:var(--text);
+      box-shadow:var(--glow); z-index:999;
+      display:none; align-items:center; gap:10px;
+      animation: slideUp 0.3s ease;
+    }
+    .toast.visible { display:flex; }
+    @keyframes slideUp { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 900px) {
+      main { grid-template-columns:1fr; height:auto; }
+      .sidebar { border-right:none; border-bottom:1px solid var(--border); }
+      .field-row { grid-template-columns:1fr; } /* collapse to single col on small screens */
+      .top-row { grid-template-columns:1fr; }
+      .charts-row { grid-template-columns:1fr; }
+      .insights-grid { grid-template-columns:1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="orb orb-1"></div>
+<div class="orb orb-2"></div>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon" aria-hidden="true">IQ</div>
+    <div class="logo-text">Churn<span>IQ</span></div>
+  </div>
+  <div class="header-right">
+    <div class="status-dot" aria-hidden="true"></div>
+    <span class="status-label">MODEL ACTIVE</span>
+  </div>
+</header>
+
+<main>
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="section-label">Demographics</div>
+    <div class="field-row">
+      <div class="field">
+        <label for="gender">Gender</label>
+        <select id="gender" name="gender">
+          <option value="Male">Male</option>
+          <option value="Female">Female</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="SeniorCitizen">Senior Citizen</label>
+        <select id="SeniorCitizen" name="SeniorCitizen">
+          <option value="0">No</option>
+          <option value="1">Yes</option>
+        </select>
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label for="Partner">Partner</label>
+        <select id="Partner" name="Partner">
+          <option value="Yes">Yes</option>
+          <option value="No">No</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="Dependents">Dependents</label>
+        <select id="Dependents" name="Dependents">
+          <option value="Yes">Yes</option>
+          <option value="No">No</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="section-label">Account</div>
+    <div class="field-row">
+      <div class="field">
+        <label for="tenure">Tenure (Months)</label>
+        <input type="number" id="tenure" name="tenure" value="12" min="0" max="999" />
+        <span class="field-error" id="tenure-error">Must be 0 or greater</span>
+      </div>
+      <div class="field">
+        <label for="Contract">Contract</label>
+        <select id="Contract" name="Contract">
+          <option value="Month-to-month">Month‑to‑month</option>
+          <option value="One year">One year</option>
+          <option value="Two year">Two year</option>
+        </select>
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label for="PaperlessBilling">Paperless Billing</label>
+        <select id="PaperlessBilling" name="PaperlessBilling">
+          <option value="Yes">Yes</option>
+          <option value="No">No</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="PaymentMethod">Payment Method</label>
+        <select id="PaymentMethod" name="PaymentMethod">
+          <option value="Electronic check">E-Check</option>
+          <option value="Mailed check">Mailed check</option>
+          <option value="Bank transfer (automatic)">Bank transfer</option>
+          <option value="Credit card (automatic)">Credit card</option>
+        </select>
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label for="MonthlyCharges">Monthly Charges ($)</label>
+        <input type="number" id="MonthlyCharges" name="MonthlyCharges" value="70" min="0" step="0.01" />
+        <span class="field-error" id="MonthlyCharges-error">Must be 0 or greater</span>
+      </div>
+      <div class="field">
+        <label for="TotalCharges">Total Charges ($)</label>
+        <input type="number" id="TotalCharges" name="TotalCharges" value="350" min="0" step="0.01" />
+        <span class="field-error" id="TotalCharges-error">Must be ≥ Monthly Charges</span>
+      </div>
+    </div>
+
+    <div class="section-label">Services</div>
+    <div class="field-row">
+      <div class="field">
+        <label for="PhoneService">Phone Service</label>
+        <select id="PhoneService" name="PhoneService">
+          <option value="Yes">Yes</option>
+          <option value="No">No</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="MultipleLines">Multiple Lines</label>
+        <select id="MultipleLines" name="MultipleLines">
+          <option value="Yes">Yes</option>
+          <option value="No">No</option>
+          <option value="No phone service">None</option>
+        </select>
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label for="InternetService">Internet Service</label>
+        <select id="InternetService" name="InternetService">
+          <option value="DSL">DSL</option>
+          <option value="Fiber optic">Fiber optic</option>
+          <option value="No">No</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="OnlineSecurity">Online Security</label>
+        <select id="OnlineSecurity" name="OnlineSecurity">
+          <option value="Yes">Yes</option>
+          <option value="No">No</option>
+          <option value="No internet service">None</option>
+        </select>
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label for="OnlineBackup">Online Backup</label>
+        <select id="OnlineBackup" name="OnlineBackup">
+          <option value="Yes">Yes</option>
+          <option value="No">No</option>
+          <option value="No internet service">None</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="DeviceProtection">Device Protection</label>
+        <select id="DeviceProtection" name="DeviceProtection">
+          <option value="Yes">Yes</option>
+          <option value="No">No</option>
+          <option value="No internet service">None</option>
+        </select>
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label for="TechSupport">Tech Support</label>
+        <select id="TechSupport" name="TechSupport">
+          <option value="Yes">Yes</option>
+          <option value="No">No</option>
+          <option value="No internet service">None</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="StreamingTV">Streaming TV</label>
+        <select id="StreamingTV" name="StreamingTV">
+          <option value="Yes">Yes</option>
+          <option value="No">No</option>
+          <option value="No internet service">None</option>
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <label for="StreamingMovies">Streaming Movies</label>
+      <select id="StreamingMovies" name="StreamingMovies">
+        <option value="Yes">Yes</option>
+        <option value="No">No</option>
+        <option value="No internet service">None</option>
+      </select>
+    </div>
+
+    <button class="predict-btn" id="predictBtn" type="button" aria-busy="false">
+      RUN PREDICTION →
+    </button>
+  </aside>
+
+  <!-- CONTENT -->
+  <section class="content" aria-live="polite" aria-atomic="true">
+
+    <div class="welcome-state" id="welcomeState">
+      <svg width="64" height="64" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <circle cx="32" cy="32" r="30" stroke="#00d4ff" stroke-width="1.5" stroke-dasharray="4 4"/>
+        <path d="M20 32h24M32 20v24" stroke="#00d4ff" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      <h3>No prediction yet</h3>
+      <p>Fill in the customer details on the left and click Run Prediction to see churn analysis.</p>
+    </div>
+
+    <!-- Error banner -->
+    <div class="error-banner" id="errorBanner" role="alert">
+      <span class="error-banner-icon">⚠️</span>
+      <span class="error-banner-msg" id="errorMsg"></span>
+      <button class="error-banner-close" id="errorClose" aria-label="Dismiss error">✕</button>
+    </div>
+
+    <div class="results-grid" id="resultsGrid">
+
+      <!-- Top row -->
+      <div class="top-row">
+        <div class="hero-card">
+          <div>
+            <div class="hero-sub">Prediction Result</div>
+            <div class="hero-verdict" id="heroVerdict" role="status">—</div>
+          </div>
+          <div id="riskPill" class="risk-pill low">
+            <span class="risk-pill-icon" id="riskIcon" aria-hidden="true"></span>
+            <span id="riskLabel">—</span>
+          </div>
+        </div>
+
+        <div class="meter-card">
+          <div class="meter-label" id="arcLabel">Churn Probability</div>
+          <div class="arc-wrap"
+               role="meter"
+               aria-labelledby="arcLabel"
+               aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <svg width="130" height="75" viewBox="0 0 140 80" aria-hidden="true">
+              <path id="arcTrack" d="M10,75 A60,60 0 0,1 130,75"
+                fill="none" stroke="#1e2d45" stroke-width="10" stroke-linecap="round"/>
+              <path id="arcFill"  d="M10,75 A60,60 0 0,1 130,75"
+                fill="none" stroke="#00d4ff" stroke-width="10" stroke-linecap="round"
+                stroke-dasharray="0" stroke-dashoffset="0"
+                style="transition: stroke-dashoffset 0.9s cubic-bezier(0.4,0,0.2,1), stroke 0.4s"/>
+            </svg>
+            <div class="arc-pct" id="arcPct" aria-hidden="true">0%</div>
+          </div>
+        </div>
+
+        <div class="conf-card">
+          <div class="conf-title">Probability Breakdown</div>
+          <div class="conf-bars">
+            <div class="conf-row">
+              <div class="conf-row-head">
+                <span class="conf-row-name">Churn</span>
+                <span class="conf-row-val" id="churnPct">0%</span>
+              </div>
+              <div class="bar-track" role="progressbar" aria-label="Churn probability" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">
+                <div class="bar-fill churn-fill" id="churnBar" style="width:0%"></div>
+              </div>
+            </div>
+            <div class="conf-row">
+              <div class="conf-row-head">
+                <span class="conf-row-name">No Churn</span>
+                <span class="conf-row-val" id="noChurnPct">0%</span>
+              </div>
+              <div class="bar-track" role="progressbar" aria-label="No churn probability" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">
+                <div class="bar-fill no-churn-fill" id="noChurnBar" style="width:0%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Charts row -->
+      <div class="charts-row">
+
+        <!-- Churn vs No Churn -->
+        <div class="chart-card" style="position:relative">
+          <div class="results-overlay" id="churnOverlay">
+            <div class="results-overlay-inner">
+              <div class="spinner"></div> ANALYZING
+            </div>
+          </div>
+          <div class="chart-card-title">Churn vs No Churn</div>
+          <div class="churn-donut-wrap">
+            <div id="noChurnStat" class="side-stat" data-color="ok" aria-label="No churn probability">
+              <div class="stat-dot" aria-hidden="true"></div>
+              <div id="noChurnStatPct" class="stat-pct">—</div>
+              <div class="stat-lbl">No<br>Churn</div>
+            </div>
+            <div class="churn-canvas-wrap">
+              <canvas id="churnPieChart" aria-label="Churn vs No Churn donut chart" role="img"></canvas>
+              <div class="donut-hover-label" id="churnHoverLabel" aria-hidden="true">
+                <div class="donut-hover-pct" id="churnHoverPct"></div>
+                <div class="donut-hover-name" id="churnHoverName"></div>
+              </div>
+            </div>
+            <div id="churnStat" class="side-stat" data-color="danger" aria-label="Churn probability">
+              <div class="stat-dot" aria-hidden="true"></div>
+              <div id="churnStatPct" class="stat-pct">—</div>
+              <div class="stat-lbl">Churn</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Key Prediction Drivers -->
+        <div class="chart-card" style="position:relative">
+          <div class="results-overlay" id="driversOverlay">
+            <div class="results-overlay-inner">
+              <div class="spinner"></div> ANALYZING
+            </div>
+          </div>
+          <div class="chart-card-title">Key Prediction Drivers</div>
+          <div class="driver-donut-wrap">
+            <div id="driverLabelsLeft"  class="driver-labels" aria-hidden="true"></div>
+            <div class="driver-canvas-wrap">
+              <canvas id="reasonPieChart" aria-label="Key prediction drivers donut chart" role="img"></canvas>
+              <div class="donut-hover-label" id="driverHoverLabel" aria-hidden="true">
+                <div class="donut-hover-pct" id="driverHoverPct"></div>
+                <div class="donut-hover-name" id="driverHoverName"></div>
+              </div>
+            </div>
+            <div id="driverLabelsRight" class="driver-labels" aria-hidden="true"></div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Insights -->
+      <div class="insights-card">
+        <div class="insights-title">Customer Profile Snapshot</div>
+        <div class="insights-grid" id="insightsGrid"></div>
+      </div>
+
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"><span id="toastMsg"></span></div>
+
+<script>
+  // ─────────────────────────────────────────────
+  // State
+  // ─────────────────────────────────────────────
+  let churnPieChart = null;
+  let reasonPieChart = null;
+  let isLoading = false; // re-entrancy guard
+
+  // ─────────────────────────────────────────────
+  // DOM refs (grabbed once, not re-queried)
+  // ─────────────────────────────────────────────
+  const predictBtn    = document.getElementById('predictBtn');
+  const welcomeState  = document.getElementById('welcomeState');
+  const resultsGrid   = document.getElementById('resultsGrid');
+  const errorBanner   = document.getElementById('errorBanner');
+  const errorMsg      = document.getElementById('errorMsg');
+  const errorClose    = document.getElementById('errorClose');
+  const churnOverlay  = document.getElementById('churnOverlay');
+  const driversOverlay= document.getElementById('driversOverlay');
+
+  // ─────────────────────────────────────────────
+  // Event wiring — no inline onclick
+  // ─────────────────────────────────────────────
+  predictBtn.addEventListener('click', runPrediction);
+  errorClose.addEventListener('click', () => errorBanner.classList.remove('visible'));
+
+  // ─────────────────────────────────────────────
+  // Toast
+  // ─────────────────────────────────────────────
+  let toastTimer = null;
+  function showToast(msg, duration = 3000) {
+    const t = document.getElementById('toast');
+    document.getElementById('toastMsg').textContent = msg;
+    t.classList.add('visible');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('visible'), duration);
+  }
+
+  // ─────────────────────────────────────────────
+  // Form data
+  // ─────────────────────────────────────────────
+  const FIELD_IDS = [
+    'gender','SeniorCitizen','Partner','Dependents','tenure',
+    'Contract','PaperlessBilling','PaymentMethod','MonthlyCharges',
+    'TotalCharges','PhoneService','MultipleLines','InternetService',
+    'OnlineSecurity','OnlineBackup','DeviceProtection','TechSupport',
+    'StreamingTV','StreamingMovies'
+  ];
+
+  function getFormData() {
+    return Object.fromEntries(
+      FIELD_IDS.map(id => [id, document.getElementById(id).value])
+    );
+  }
+
+  // ─────────────────────────────────────────────
+  // Validation — no innerHTML with user data
+  // ─────────────────────────────────────────────
+  function validateForm(data) {
+    let valid = true;
+
+    function setError(id, msg, show) {
+      const input = document.getElementById(id);
+      const err   = document.getElementById(`${id}-error`);
+      if (!input || !err) return;
+      input.classList.toggle('invalid', show);
+      if (show) err.textContent = msg;
+      err.classList.toggle('visible', show);
+      if (show) valid = false;
+    }
+
+    const tenure   = parseFloat(data.tenure);
+    const monthly  = parseFloat(data.MonthlyCharges);
+    const total    = parseFloat(data.TotalCharges);
+
+    setError('tenure',         'Must be 0 or greater',        isNaN(tenure) || tenure < 0);
+    setError('MonthlyCharges', 'Must be 0 or greater',        isNaN(monthly) || monthly < 0);
+    setError('TotalCharges',   'Must be ≥ Monthly Charges',   isNaN(total) || total < 0 || (!isNaN(monthly) && total < monthly));
+
+    return valid;
+  }
+
+  // ─────────────────────────────────────────────
+  // Arc meter — dynamic path length, no hardcoded magic number
+  // ─────────────────────────────────────────────
+  function setArc(pct) {
+    const arc   = document.getElementById('arcFill');
+    const total = arc.getTotalLength();
+    arc.setAttribute('stroke-dasharray', total);
+    arc.style.strokeDashoffset = total - (total * pct / 100);
+    arc.style.stroke = pct > 70 ? 'var(--danger)' : pct > 40 ? 'var(--warn)' : 'var(--ok)';
+
+    const arcEl = document.querySelector('[role="meter"]');
+    arcEl.setAttribute('aria-valuenow', pct);
+    document.getElementById('arcPct').textContent = pct + '%';
+  }
+
+  // ─────────────────────────────────────────────
+  // Insights — textContent instead of innerHTML interpolation
+  // ─────────────────────────────────────────────
+  const INSIGHT_FIELDS = [
+    { icon:'👤', name:'Gender',    key:'gender',          bg:'#1e3a4a' },
+    { icon:'📅', name:'Tenure',    key:'tenure',          bg:'#1e3a2a', suffix:' mo' },
+    { icon:'📋', name:'Contract',  key:'Contract',        bg:'#2a1e3a' },
+    { icon:'💳', name:'Payment',   key:'PaymentMethod',   bg:'#3a2a1e' },
+    { icon:'🌐', name:'Internet',  key:'InternetService', bg:'#1e2a3a' },
+    { icon:'💰', name:'Monthly $', key:'MonthlyCharges',  bg:'#3a1e2a', prefix:'$' },
+  ];
+
+  function buildInsights(data) {
+    const grid = document.getElementById('insightsGrid');
+    grid.textContent = ''; // clear safely
+
+    INSIGHT_FIELDS.forEach(f => {
+      const chip  = document.createElement('div');
+      chip.className = 'insight-chip';
+
+      const icon  = document.createElement('div');
+      icon.className = 'insight-icon';
+      icon.style.background = f.bg;
+      icon.setAttribute('aria-hidden', 'true');
+      icon.textContent = f.icon;
+
+      const text  = document.createElement('div');
+      text.className = 'insight-text';
+
+      const name  = document.createElement('span');
+      name.className = 'insight-name';
+      name.textContent = f.name;
+
+      const val   = document.createElement('span');
+      val.className = 'insight-val';
+      // Safe: textContent never parsed as HTML
+      val.textContent = (f.prefix || '') + data[f.key] + (f.suffix || '');
+
+      text.append(name, val);
+      chip.append(icon, text);
+      grid.append(chip);
+    });
+  }
+
+  // ─────────────────────────────────────────────
+  // Loading state helpers
+  // ─────────────────────────────────────────────
+  function setLoading(loading) {
+    isLoading = loading;
+    predictBtn.setAttribute('aria-busy', loading ? 'true' : 'false');
+    predictBtn.textContent = loading ? 'ANALYZING…' : 'RUN PREDICTION →';
+    churnOverlay.classList.toggle('visible', loading);
+    driversOverlay.classList.toggle('visible', loading);
+  }
+
+  function showError(msg) {
+    errorMsg.textContent = msg; // safe textContent
+    errorBanner.classList.add('visible');
+  }
+
+  // ─────────────────────────────────────────────
+  // Driver chip builders — DOM API, no innerHTML
+  // ─────────────────────────────────────────────
+  const DRIVER_COLORS = ['#00d4ff','#7c3aed','#00e5a0','#ffb700','#ff4d6d'];
+  const FEATURE_LABEL_MAP = {
+    MonthlyCharges:'High Price', tenure:'Tenure',
+    Contract:'Contract',         PaperlessBilling:'Paperless',
+    PaymentMethod:'Payment',     InternetService:'Internet',
+    OnlineSecurity:'Security',   OnlineBackup:'Backup',
+    DeviceProtection:'Device',   TechSupport:'Support',
+    StreamingTV:'Stream TV',     StreamingMovies:'Streaming',
+  };
+
+  function makeDriverChip(index, label, pct) {
+    const color = DRIVER_COLORS[index];
+    const chip  = document.createElement('div');
+    chip.className = 'driver-chip';
+    chip.id = `driverChip_${index}`;
+    chip.style.setProperty('--chip-color', color);
+
+    const dot = document.createElement('div');
+    dot.className = 'driver-chip-dot';
+
+    const text = document.createElement('div');
+    text.className = 'driver-chip-text';
+
+    const pctEl = document.createElement('div');
+    pctEl.className = 'driver-chip-pct';
+    pctEl.textContent = pct + '%';
+
+    const nameEl = document.createElement('div');
+    nameEl.className = 'driver-chip-name';
+    nameEl.textContent = label;
+    nameEl.title = label; // tooltip for truncated text
+
+    text.append(pctEl, nameEl);
+    chip.append(dot, text);
+    return chip;
+  }
+
+  function populateDriverLabels(labelEl, indices, rLabels, rPcts) {
+    labelEl.textContent = '';
+    indices
+      .filter(i => i < rLabels.length)
+      .forEach(i => labelEl.append(makeDriverChip(i, rLabels[i], rPcts[i])));
+  }
+
+  // ─────────────────────────────────────────────
+  // Main prediction handler
+  // ─────────────────────────────────────────────
+  async function runPrediction() {
+    // Re-entrancy guard
+    if (isLoading) return;
+
+    const data = getFormData();
+    if (!validateForm(data)) return;
+
+    setLoading(true);
+    errorBanner.classList.remove('visible');
+
+    let result;
+    try {
+      const res = await fetch('/predict', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+
+      if (!res.ok) {
+        // Server reachable but returned an error — distinct from network failure
+        const errText = await res.text().catch(() => `HTTP ${res.status}`);
+        throw new Error(`Server error ${res.status}: ${errText}`);
+      }
+
+      result = await res.json();
+
+    } catch (err) {
+      if (err.message.startsWith('Server error')) {
+        // Real server error — show it, don't silently fall through
+        console.error('[ChurnIQ] Prediction failed:', err);
+        showError(err.message);
+        setLoading(false);
+        return;
+      }
+
+      // Network/CORS/no server — fall back to demo mode and log
+      console.warn('[ChurnIQ] Server unreachable, running demo mode:', err);
+      const mockProb = Math.random();
+      result = {
+        prediction: mockProb > 0.5 ? 'Churn' : 'No Churn',
+        probability: mockProb,
+        importances: {
+          MonthlyCharges:   Math.random() * 0.4,
+          tenure:           Math.random() * 0.35,
+          Contract:         Math.random() * 0.3,
+          PaperlessBilling: Math.random() * 0.2,
+          PaymentMethod:    Math.random() * 0.15,
+          InternetService:  Math.random() * 0.1,
+        },
+      };
+      showToast('⚡ Demo mode — server not connected');
+    }
+
+    // ── Render results ──
+    welcomeState.style.display = 'none';
+    resultsGrid.classList.add('visible');
+
+    const prob    = Math.round(result.probability * 100);
+    const isChurn = result.prediction === 'Churn';
+
+    // Hero verdict — icon adds non-color signal for accessibility
+    const verdict = document.getElementById('heroVerdict');
+    verdict.textContent = (isChurn ? '⚠ ' : '✓ ') + (isChurn ? 'CHURN' : 'RETAINED');
+    verdict.className = 'hero-verdict ' + (isChurn ? 'churn' : 'no-churn');
+
+    // Risk pill
+    const pill = document.getElementById('riskPill');
+    const riskLevel = prob > 70 ? 'high' : prob > 40 ? 'medium' : 'low';
+    pill.className = `risk-pill ${riskLevel}`;
+    document.getElementById('riskIcon').textContent  = riskLevel === 'high' ? '🔴' : riskLevel === 'medium' ? '🟡' : '🟢';
+    document.getElementById('riskLabel').textContent = riskLevel.toUpperCase() + ' RISK';
+
+    // Arc (uses dynamic path length — no hardcoded constant)
+    setArc(prob);
+
+    // Confidence bars
+    document.getElementById('churnPct').textContent   = prob + '%';
+    document.getElementById('noChurnPct').textContent = (100 - prob) + '%';
+    document.querySelector('[aria-label="Churn probability"]').setAttribute('aria-valuenow', prob);
+    document.querySelector('[aria-label="No churn probability"]').setAttribute('aria-valuenow', 100 - prob);
+    setTimeout(() => {
+      document.getElementById('churnBar').style.width   = prob + '%';
+      document.getElementById('noChurnBar').style.width = (100 - prob) + '%';
+    }, 50);
+
+    // Side stat labels
+    document.getElementById('noChurnStatPct').textContent = (100 - prob) + '%';
+    document.getElementById('churnStatPct').textContent   = prob + '%';
+
+    // ── Churn Pie ──
+    if (churnPieChart) churnPieChart.destroy();
+    churnPieChart = new Chart(
+      document.getElementById('churnPieChart').getContext('2d'),
+      {
+        type: 'doughnut',
+        data: {
+          labels: ['No Churn', 'Churn'],
+          datasets: [{
+            data: [100 - prob, prob],
+            backgroundColor: ['rgba(0,229,160,0.85)', 'rgba(255,77,109,0.85)'],
+            borderColor:      ['#00e5a0', '#ff4d6d'],
+            borderWidth: 2,
+            hoverBackgroundColor: ['rgba(0,229,160,1)', 'rgba(255,77,109,1)'],
+            hoverBorderWidth: 3,
+            hoverOffset: 10,
+          }],
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false, cutout: '70%',
+          plugins: { legend: { display: false }, tooltip: { enabled: false } },
+          onHover: (evt, elements) => {
+            const lbl    = document.getElementById('churnHoverLabel');
+            const pctEl  = document.getElementById('churnHoverPct');
+            const nameEl = document.getElementById('churnHoverName');
+            const noStat = document.getElementById('noChurnStat');
+            const chStat = document.getElementById('churnStat');
+
+            if (elements.length > 0) {
+              const idx   = elements[0].index; // 0=NoChurn 1=Churn
+              const val   = idx === 0 ? (100 - prob) : prob;
+              const name  = idx === 0 ? 'No Churn' : 'Churn';
+              pctEl.textContent  = val + '%';
+              nameEl.textContent = name;
+              lbl.classList.add('visible');
+
+              // Toggle CSS classes — no inline style manipulation
+              noStat.classList.toggle('hovered', idx === 0);
+              noStat.classList.toggle('dimmed',  idx !== 0);
+              chStat.classList.toggle('hovered', idx === 1);
+              chStat.classList.toggle('dimmed',  idx !== 1);
+            } else {
+              lbl.classList.remove('visible');
+              noStat.classList.remove('hovered', 'dimmed');
+              chStat.classList.remove('hovered', 'dimmed');
+            }
+          },
+          animation: { animateRotate: true, duration: 800 },
+        },
+      }
+    );
+
+    // ── Drivers Pie ──
+    const rawFeat  = result.importances || {};
+    const featList = Object.entries(rawFeat)
+      .map(([k, v]) => ({ name: k, value: Math.abs(v) }))
+      .sort((a, b) => b.value - a.value)
+      .slice(0, 5);
+
+    const rLabels = featList.map(d => {
+      const match = Object.keys(FEATURE_LABEL_MAP).find(k => d.name.includes(k));
+      return match ? FEATURE_LABEL_MAP[match] : d.name;
+    });
+    const rValues = featList.map(d => d.value);
+    const rTotal  = rValues.reduce((a, b) => a + b, 0);
+    const rPcts   = rValues.map(v => Math.round((v / rTotal) * 100));
+
+    const driverColors = DRIVER_COLORS.slice(0, rLabels.length);
+    const driverBg     = driverColors.map(c => c + 'cc'); // add alpha
+
+    populateDriverLabels(document.getElementById('driverLabelsLeft'),  [0, 2, 4], rLabels, rPcts);
+    populateDriverLabels(document.getElementById('driverLabelsRight'), [1, 3],    rLabels, rPcts);
+
+    if (reasonPieChart) reasonPieChart.destroy();
+    reasonPieChart = new Chart(
+      document.getElementById('reasonPieChart').getContext('2d'),
+      {
+        type: 'doughnut',
+        data: {
+          labels: rLabels,
+          datasets: [{
+            data: rValues,
+            backgroundColor: driverBg,
+            borderColor:     driverColors,
+            borderWidth: 2,
+            hoverBackgroundColor: driverColors,
+            hoverBorderWidth: 3,
+            hoverOffset: 10,
+          }],
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false, cutout: '62%',
+          plugins: { legend: { display: false }, tooltip: { enabled: false } },
+          onHover: (evt, elements) => {
+            const lbl  = document.getElementById('driverHoverLabel');
+            const pEl  = document.getElementById('driverHoverPct');
+            const nEl  = document.getElementById('driverHoverName');
+
+            // Reset all chips via CSS classes
+            rLabels.forEach((_, i) => {
+              const chip = document.getElementById(`driverChip_${i}`);
+              if (chip) chip.classList.remove('hovered', 'dimmed');
+            });
+
+            if (elements.length > 0) {
+              const idx = elements[0].index;
+              pEl.textContent = rPcts[idx] + '%';
+              pEl.style.color = driverColors[idx];
+              nEl.textContent = rLabels[idx];
+              lbl.classList.add('visible');
+
+              rLabels.forEach((_, i) => {
+                const chip = document.getElementById(`driverChip_${i}`);
+                if (!chip) return;
+                chip.classList.toggle('hovered', i === idx);
+                chip.classList.toggle('dimmed',  i !== idx);
+              });
+            } else {
+              lbl.classList.remove('visible');
+            }
+          },
+          animation: { animateRotate: true, duration: 900, delay: 100 },
+        },
+      }
+    );
+
+    buildInsights(data);
+    setLoading(false);
+    showToast(isChurn ? '⚠️ High churn risk detected' : '✅ Customer likely retained');
+  }
+</script>
+</body>
+</html>

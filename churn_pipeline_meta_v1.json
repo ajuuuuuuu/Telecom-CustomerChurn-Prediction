@@ -1,0 +1,12 @@
+{
+    "best_score_cv": 0.8473543543406258,
+    "params": {
+        "clf__subsample": 0.6,
+        "clf__n_estimators": 500,
+        "clf__max_depth": 3,
+        "clf__learning_rate": 0.01,
+        "clf__colsample_bytree": 0.6
+    },
+    "train_rows": 5634,
+    "holdout_rows": 1409
+}
