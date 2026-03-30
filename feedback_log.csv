@@ -9,3 +9,5 @@ timestamp,tenure,monthly_charges,total_charges,num_products,contract_type,paymen
 2026-03-30 17:00:19,12,,,,,,,,,,wonderful i got this service late,Positive,0.5719,1.0,No Churn,0.2829,
 2026-03-30 17:00:20,12,,,,,,,,,,wonderful i got this service late,Positive,0.5719,1.0,No Churn,0.2829,
 2026-03-30 17:00:21,12,,,,,,,,,,wonderful i got this service late,Positive,0.5719,1.0,No Churn,0.2829,
+2026-03-30 18:42:13,12,,,,,,,,,,,Neutral,0.0,0.5,empty,No Churn,0.2829,
+2026-03-30 18:44:46,12,,,,,,,,,,wonderful i got internt connectin after one week,Neutral,0.1053,0.706,roberta,No Churn,0.2829,
