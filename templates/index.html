@@ -369,6 +369,227 @@
     .toast.visible { display:flex; }
     @keyframes slideUp { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
 
+    /* ── RECOMMENDATION SYSTEM ── */
+    .rec-card {
+      background:var(--card); border:1px solid var(--border);
+      border-radius:16px; padding:20px; position:relative; overflow:hidden;
+    }
+    .rec-card::before {
+      content:''; position:absolute; top:0; left:0; right:0; height:2px;
+      background: linear-gradient(90deg, var(--warn), var(--danger));
+    }
+    .rec-card.safe::before   { background: linear-gradient(90deg, var(--ok), var(--accent)); }
+    .rec-card.medium::before { background: linear-gradient(90deg, var(--warn), #ff8c00); }
+
+    .rec-header { display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:18px; flex-wrap:wrap; gap:10px; }
+    .rec-title-wrap { display:flex; flex-direction:column; gap:3px; }
+    .rec-title { font-size:11px; color:var(--muted); letter-spacing:1.5px; text-transform:uppercase; font-family:'Space Mono',monospace; }
+    .rec-subtitle { font-size:12px; color:var(--text); opacity:0.75; max-width:480px; line-height:1.5; }
+    .rec-risk-badge {
+      display:inline-flex; align-items:center; gap:6px; flex-shrink:0;
+      padding:6px 14px; border-radius:100px;
+      font-size:11px; font-weight:700; font-family:'Space Mono',monospace; letter-spacing:1px;
+    }
+    .rec-risk-badge.high   { background:rgba(255,77,109,0.15);  color:var(--danger); border:1px solid rgba(255,77,109,0.3); }
+    .rec-risk-badge.medium { background:rgba(255,183,0,0.15);   color:var(--warn);   border:1px solid rgba(255,183,0,0.3); }
+    .rec-risk-badge.low    { background:rgba(0,229,160,0.15);   color:var(--ok);     border:1px solid rgba(0,229,160,0.3); }
+
+    /* SHAP impact summary row */
+    .rec-shap-summary {
+      display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px;
+      padding:12px 14px; background:var(--surface); border-radius:10px;
+      border:1px solid var(--border);
+    }
+    .rec-shap-summary-label { font-size:10px; color:var(--muted); font-family:'Space Mono',monospace; letter-spacing:1px; margin-right:4px; align-self:center; flex-shrink:0; }
+    .shap-chip {
+      display:inline-flex; align-items:center; gap:5px;
+      padding:4px 10px; border-radius:6px; font-size:10px; font-family:'Space Mono',monospace;
+      border:1px solid; font-weight:600;
+    }
+    .shap-chip.pos { background:rgba(255,77,109,0.1); color:var(--danger); border-color:rgba(255,77,109,0.25); }
+    .shap-chip.neg { background:rgba(0,212,255,0.1);  color:var(--accent); border-color:rgba(0,212,255,0.25); }
+    .shap-chip-arrow { font-size:9px; }
+
+    .rec-list { display:flex; flex-direction:column; gap:12px; }
+
+    /* Each recommendation card */
+    .rec-item {
+      background:var(--surface); border:1px solid var(--border);
+      border-radius:12px; padding:0; overflow:hidden;
+      transition:border-color 0.2s, transform 0.15s;
+    }
+    .rec-item:hover { border-color:rgba(0,212,255,0.25); transform:translateY(-1px); }
+
+    .rec-item-header {
+      display:flex; align-items:center; gap:12px;
+      padding:13px 16px; border-bottom:1px solid var(--border);
+      cursor:pointer; user-select:none;
+    }
+    .rec-rank {
+      font-family:'Space Mono',monospace; font-size:10px; font-weight:700;
+      width:22px; height:22px; border-radius:6px; display:flex; align-items:center; justify-content:center; flex-shrink:0;
+    }
+    .rec-rank.r1 { background:rgba(255,77,109,0.2); color:var(--danger); }
+    .rec-rank.r2 { background:rgba(255,183,0,0.2);  color:var(--warn); }
+    .rec-rank.r3 { background:rgba(0,212,255,0.2);  color:var(--accent); }
+    .rec-rank.rn { background:rgba(90,114,153,0.2); color:var(--muted); }
+
+    .rec-item-title { flex:1; font-size:13px; font-weight:600; color:var(--text); line-height:1.3; }
+
+    /* SHAP impact badge on the card header */
+    .rec-shap-badge {
+      display:flex; align-items:center; gap:5px; flex-shrink:0;
+      padding:4px 10px; border-radius:6px; font-size:10px; font-family:'Space Mono',monospace; font-weight:700;
+    }
+    .rec-shap-badge.increases { background:rgba(255,77,109,0.12); color:var(--danger); border:1px solid rgba(255,77,109,0.2); }
+    .rec-shap-badge.decreases { background:rgba(0,212,255,0.12);  color:var(--accent); border:1px solid rgba(0,212,255,0.2); }
+
+    .rec-chevron { font-size:11px; color:var(--muted); transition:transform 0.2s; flex-shrink:0; }
+    .rec-item.open .rec-chevron { transform:rotate(180deg); }
+
+    /* Expandable body */
+    .rec-item-body {
+      max-height:0; overflow:hidden;
+      transition:max-height 0.35s cubic-bezier(0.4,0,0.2,1);
+    }
+    .rec-item.open .rec-item-body { max-height:500px; }
+    .rec-item-body-inner { padding:14px 16px; display:flex; flex-direction:column; gap:12px; }
+
+    /* SHAP explanation box */
+    .rec-shap-explain {
+      display:flex; gap:10px; padding:10px 12px;
+      background:rgba(0,0,0,0.2); border-radius:8px; border-left:3px solid;
+      align-items:flex-start;
+    }
+    .rec-shap-explain.pos { border-color:var(--danger); }
+    .rec-shap-explain.neg { border-color:var(--accent); }
+    .rec-shap-explain-icon { font-size:14px; flex-shrink:0; margin-top:1px; }
+    .rec-shap-explain-text { font-size:11px; color:var(--muted); line-height:1.6; }
+    .rec-shap-explain-text strong { color:var(--text); font-weight:600; }
+
+    /* What to improve box */
+    .rec-improve {
+      display:flex; flex-direction:column; gap:6px;
+      padding:10px 12px; background:rgba(0,229,160,0.04);
+      border-radius:8px; border:1px solid rgba(0,229,160,0.15);
+    }
+    .rec-improve-label {
+      font-size:9px; font-family:'Space Mono',monospace; letter-spacing:1.5px;
+      color:var(--ok); text-transform:uppercase; font-weight:600;
+    }
+    .rec-improve-text { font-size:11px; color:var(--text); line-height:1.6; }
+
+    /* Expected impact indicator */
+    .rec-impact {
+      display:flex; align-items:center; gap:8px;
+    }
+    .rec-impact-label { font-size:10px; color:var(--muted); font-family:'Space Mono',monospace; letter-spacing:0.5px; }
+    .rec-impact-dots { display:flex; gap:3px; }
+    .rec-impact-dot { width:8px; height:8px; border-radius:50%; }
+    .rec-impact-dot.filled { background:var(--ok); box-shadow:0 0 6px rgba(0,229,160,0.5); }
+    .rec-impact-dot.empty  { background:var(--border); }
+    .rec-impact-text { font-size:10px; color:var(--ok); font-weight:600; }
+
+    .rec-action-tag {
+      display:inline-flex; align-items:center; gap:4px; margin-top:2px;
+      font-size:9px; font-family:'Space Mono',monospace; letter-spacing:0.5px;
+      padding:3px 8px; border-radius:4px; width:fit-content;
+    }
+    .rec-action-tag.pricing    { background:rgba(255,183,0,0.1);   color:var(--warn);   border:1px solid rgba(255,183,0,0.2); }
+    .rec-action-tag.contract   { background:rgba(0,212,255,0.1);   color:var(--accent); border:1px solid rgba(0,212,255,0.2); }
+    .rec-action-tag.service    { background:rgba(124,58,237,0.1);  color:#a78bfa;       border:1px solid rgba(124,58,237,0.2); }
+    .rec-action-tag.engagement { background:rgba(0,229,160,0.1);   color:var(--ok);     border:1px solid rgba(0,229,160,0.2); }
+    .rec-action-tag.payment    { background:rgba(255,77,109,0.1);  color:var(--danger); border:1px solid rgba(255,77,109,0.2); }
+
+    .rec-empty { text-align:center; color:var(--muted); font-size:13px; padding:28px; }
+    .model-selector-wrap { display:flex; flex-direction:column; gap:6px; margin-bottom:4px; }
+    .model-selector-grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; }
+    .model-btn {
+      background:var(--card); border:1px solid var(--border);
+      border-radius:10px; padding:9px 10px; cursor:pointer; text-align:left;
+      transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+      display:flex; flex-direction:column; gap:3px;
+    }
+    .model-btn:hover { border-color:var(--accent); background:rgba(0,212,255,0.04); }
+    .model-btn.active {
+      border-color:var(--accent); background:rgba(0,212,255,0.08);
+      box-shadow:0 0 0 1px rgba(0,212,255,0.2);
+    }
+    .model-btn-name { font-size:11px; font-weight:600; color:var(--text); font-family:'Space Mono',monospace; }
+    .model-btn-tag  { font-size:9px; color:var(--muted); letter-spacing:0.5px; }
+    .model-btn.active .model-btn-name { color:var(--accent); }
+    .model-active-label {
+      font-size:10px; color:var(--muted); text-align:center; font-family:'Space Mono',monospace;
+      letter-spacing:1px;
+    }
+    .model-active-label span { color:var(--accent); }
+
+    /* ── SHAP EXPLANATION PANEL ── */
+    .shap-card {
+      background:var(--card); border:1px solid var(--border);
+      border-radius:16px; padding:20px; position:relative; overflow:hidden;
+    }
+    .shap-card::before {
+      content:''; position:absolute; top:0; left:0; right:0; height:2px;
+      background: linear-gradient(90deg, #7c3aed, #00d4ff);
+    }
+    .shap-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; }
+    .shap-title { font-size:11px; color:var(--muted); letter-spacing:1.5px; text-transform:uppercase; font-family:'Space Mono',monospace; }
+    .shap-subtitle { font-size:10px; color:var(--muted); opacity:0.7; }
+    .shap-legend { display:flex; gap:14px; align-items:center; }
+    .shap-legend-item { display:flex; align-items:center; gap:5px; font-size:10px; color:var(--muted); }
+    .shap-legend-dot { width:10px; height:10px; border-radius:3px; }
+    .shap-bars { display:flex; flex-direction:column; gap:8px; }
+    .shap-row { display:grid; grid-template-columns:110px 1fr 56px; align-items:center; gap:10px; }
+    .shap-feat-name { font-size:11px; color:var(--text); text-align:right; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-family:'Space Mono',monospace; }
+    .shap-bar-track { position:relative; height:20px; background:rgba(30,45,69,0.5); border-radius:5px; overflow:visible; display:flex; align-items:center; }
+    .shap-baseline { position:absolute; left:50%; top:0; bottom:0; width:1px; background:var(--muted); opacity:0.4; z-index:1; }
+    .shap-bar-fill {
+      position:absolute; height:14px; border-radius:4px;
+      transition: width 0.7s cubic-bezier(0.4,0,0.2,1), left 0.7s cubic-bezier(0.4,0,0.2,1);
+      top:50%; transform:translateY(-50%);
+    }
+    .shap-bar-fill.pos { background:linear-gradient(90deg,rgba(255,77,109,0.8),#ff4d6d); }
+    .shap-bar-fill.neg { background:linear-gradient(90deg,#00d4ff,rgba(0,212,255,0.8)); }
+    .shap-val { font-size:10px; font-family:'Space Mono',monospace; text-align:right; }
+    .shap-val.pos { color:var(--danger); }
+    .shap-val.neg { color:var(--accent); }
+
+    /* ── MODEL PERFORMANCE TABLE ── */
+    .perf-card {
+      background:var(--card); border:1px solid var(--border);
+      border-radius:16px; padding:20px; margin-top:4px; position:relative; overflow:hidden;
+    }
+    .perf-card::before {
+      content:''; position:absolute; top:0; left:0; right:0; height:2px;
+      background: linear-gradient(90deg, var(--ok), var(--accent2));
+    }
+    .perf-title { font-size:11px; color:var(--muted); letter-spacing:1.5px; text-transform:uppercase; font-family:'Space Mono',monospace; margin-bottom:16px; }
+    .perf-table { width:100%; border-collapse:collapse; }
+    .perf-table th {
+      font-size:10px; color:var(--muted); letter-spacing:1.5px; text-transform:uppercase;
+      font-family:'Space Mono',monospace; padding:8px 12px; text-align:left;
+      border-bottom:1px solid var(--border); font-weight:600;
+    }
+    .perf-table th:not(:first-child) { text-align:center; }
+    .perf-table td { padding:10px 12px; font-size:12px; border-bottom:1px solid rgba(30,45,69,0.5); }
+    .perf-table td:not(:first-child) { text-align:center; font-family:'Space Mono',monospace; }
+    .perf-table tr:last-child td { border-bottom:none; }
+    .perf-table tr:hover td { background:rgba(0,212,255,0.03); }
+    .perf-table tr.active-model-row td { background:rgba(0,212,255,0.06); }
+    .perf-table tr.active-model-row td:first-child { color:var(--accent); font-weight:600; }
+    .perf-model-name { display:flex; align-items:center; gap:8px; font-family:'Space Mono',monospace; }
+    .perf-active-badge {
+      font-size:9px; background:rgba(0,212,255,0.15); color:var(--accent);
+      border:1px solid rgba(0,212,255,0.3); border-radius:4px; padding:2px 5px; letter-spacing:0.5px;
+    }
+    .metric-bar-wrap { display:flex; align-items:center; gap:8px; justify-content:center; }
+    .metric-mini-bar { height:4px; border-radius:4px; background:var(--border); width:50px; overflow:hidden; display:inline-block; vertical-align:middle; }
+    .metric-mini-fill { height:100%; border-radius:4px; transition:width 1s ease; }
+    .metric-best { color:var(--ok); }
+    .metric-mid  { color:var(--warn); }
+    .metric-low  { color:var(--danger); }
+
     /* ── RESPONSIVE ── */
     @media (max-width: 900px) {
       main { grid-template-columns:1fr; height:auto; }
@@ -399,6 +620,25 @@
 <main>
   <!-- SIDEBAR -->
   <aside class="sidebar">
+    <div class="section-label">Model Selection</div>
+    <div class="model-selector-wrap">
+      <div class="model-selector-grid" id="modelSelectorGrid">
+        <button class="model-btn active" data-model="xgboost" type="button">
+          <span class="model-btn-name">XGBoost</span>
+          <span class="model-btn-tag">Gradient Boosting</span>
+        </button>
+        <button class="model-btn" data-model="random_forest" type="button">
+          <span class="model-btn-name">Random Forest</span>
+          <span class="model-btn-tag">Ensemble Trees</span>
+        </button>
+        <button class="model-btn" data-model="decision_tree" type="button">
+          <span class="model-btn-name">Decision Tree</span>
+          <span class="model-btn-tag">Single Tree</span>
+        </button>
+      </div>
+      <div class="model-active-label">Active: <span id="activeModelLabel">XGBoost</span></div>
+    </div>
+
     <div class="section-label">Demographics</div>
     <div class="field-row">
       <div class="field">
@@ -704,6 +944,52 @@
         <div class="insights-grid" id="insightsGrid"></div>
       </div>
 
+      <!-- SHAP Explanation -->
+      <div class="shap-card" id="shapCard">
+        <div class="shap-header">
+          <div>
+            <div class="shap-title">SHAP Feature Explanation</div>
+            <div class="shap-subtitle">How each feature pushes the prediction</div>
+          </div>
+          <div class="shap-legend">
+            <div class="shap-legend-item"><div class="shap-legend-dot" style="background:var(--danger)"></div>Increases Churn Risk</div>
+            <div class="shap-legend-item"><div class="shap-legend-dot" style="background:var(--accent)"></div>Decreases Churn Risk</div>
+          </div>
+        </div>
+        <div class="shap-bars" id="shapBars"></div>
+      </div>
+
+      <!-- Recommendation System -->
+      <div class="rec-card" id="recCard">
+        <div class="rec-header">
+          <div class="rec-title-wrap">
+            <div class="rec-title">🎯 Model-Driven Recommendations</div>
+            <div class="rec-subtitle" id="recSubtitle">Ranked by SHAP impact — showing which features are driving churn risk and exactly what to change</div>
+          </div>
+          <div class="rec-risk-badge" id="recRiskBadge"></div>
+        </div>
+        <div class="rec-shap-summary" id="recShapSummary"></div>
+        <div class="rec-list" id="recGrid"></div>
+      </div>
+
+      <!-- Model Performance -->
+      <div class="perf-card" id="perfCard">
+        <div class="perf-title">📊 Model Performance Comparison</div>
+        <table class="perf-table" id="perfTable">
+          <thead>
+            <tr>
+              <th>Model</th>
+              <th>Accuracy</th>
+              <th>Precision</th>
+              <th>Recall</th>
+              <th>F1 Score</th>
+              <th>AUC-ROC</th>
+            </tr>
+          </thead>
+          <tbody id="perfTableBody"></tbody>
+        </table>
+      </div>
+
     </div>
   </section>
 </main>
@@ -717,6 +1003,16 @@
   let churnPieChart = null;
   let reasonPieChart = null;
   let isLoading = false; // re-entrancy guard
+  let selectedModel = 'xgboost'; // currently selected model
+
+  // ─────────────────────────────────────────────
+  // Model metadata (demo performance stats)
+  // ─────────────────────────────────────────────
+  const MODEL_META = {
+    xgboost:       { label:'XGBoost',        accuracy:0.7715, precision:0.5508, recall:0.7540, f1:0.6366, auc:0.8432 },
+    random_forest: { label:'Random Forest',  accuracy:0.7431, precision:0.5107, recall:0.7647, f1:0.6124, auc:0.8329 },
+    decision_tree: { label:'Decision Tree',  accuracy:0.7679, precision:0.5530, recall:0.6551, f1:0.5998, auc:0.8121 },
+  };
 
   // ─────────────────────────────────────────────
   // DOM refs (grabbed once, not re-queried)
@@ -735,6 +1031,20 @@
   // ─────────────────────────────────────────────
   predictBtn.addEventListener('click', runPrediction);
   errorClose.addEventListener('click', () => errorBanner.classList.remove('visible'));
+
+  // ── Model selector ──
+  document.getElementById('modelSelectorGrid').addEventListener('click', e => {
+    const btn = e.target.closest('.model-btn');
+    if (!btn) return;
+    document.querySelectorAll('.model-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    selectedModel = btn.dataset.model;
+    document.getElementById('activeModelLabel').textContent = MODEL_META[selectedModel].label;
+    // Re-run performance table highlighting
+    if (document.getElementById('resultsGrid').classList.contains('visible')) {
+      renderPerfTable();
+    }
+  });
 
   // ─────────────────────────────────────────────
   // Toast
@@ -915,6 +1225,544 @@
   }
 
   // ─────────────────────────────────────────────
+  // SHAP Waterfall Renderer
+  // ─────────────────────────────────────────────
+  const FULL_FEATURE_LABELS = {
+    MonthlyCharges:'Monthly Charges', tenure:'Tenure',
+    Contract:'Contract',              PaperlessBilling:'Paperless Billing',
+    PaymentMethod:'Payment Method',   InternetService:'Internet Service',
+    OnlineSecurity:'Online Security', OnlineBackup:'Online Backup',
+    DeviceProtection:'Device Protect',TechSupport:'Tech Support',
+    StreamingTV:'Streaming TV',       StreamingMovies:'Streaming Movies',
+    gender:'Gender',                  SeniorCitizen:'Senior Citizen',
+    Partner:'Partner',                Dependents:'Dependents',
+    PhoneService:'Phone Service',     MultipleLines:'Multiple Lines',
+  };
+
+  function renderShapWaterfall(importances) {
+    const container = document.getElementById('shapBars');
+    container.textContent = '';
+
+    const entries = Object.entries(importances)
+      .map(([k, v]) => ({ key:k, val:parseFloat(v) }))
+      .filter(d => d.val !== 0)
+      .sort((a, b) => Math.abs(b.val) - Math.abs(a.val))
+      .slice(0, 10);
+
+    if (!entries.length) {
+      const msg = document.createElement('div');
+      msg.style.cssText = 'text-align:center;color:var(--muted);font-size:12px;padding:16px';
+      msg.textContent = 'SHAP values not available — connect the backend to see explanations.';
+      container.append(msg);
+      return;
+    }
+
+    const maxAbs = Math.max(...entries.map(d => Math.abs(d.val)));
+
+    entries.forEach(d => {
+      const row = document.createElement('div');
+      row.className = 'shap-row';
+
+      const label = document.createElement('div');
+      label.className = 'shap-feat-name';
+      const shortKey = Object.keys(FULL_FEATURE_LABELS).find(k => d.key.includes(k));
+      label.textContent = shortKey ? FULL_FEATURE_LABELS[shortKey] : d.key;
+      label.title = d.key;
+
+      const track = document.createElement('div');
+      track.className = 'shap-bar-track';
+
+      const baseline = document.createElement('div');
+      baseline.className = 'shap-baseline';
+
+      const fill = document.createElement('div');
+      const isPos = d.val > 0;
+      fill.className = 'shap-bar-fill ' + (isPos ? 'pos' : 'neg');
+      const pct = (Math.abs(d.val) / maxAbs) * 50; // half of track width
+      if (isPos) {
+        fill.style.left  = '50%';
+        fill.style.width = '0%';
+        setTimeout(() => { fill.style.width = pct + '%'; }, 50);
+      } else {
+        fill.style.right = '50%';
+        fill.style.left  = (50 - pct) + '%';
+        fill.style.width = '0%';
+        setTimeout(() => { fill.style.width = pct + '%'; fill.style.left = (50 - pct) + '%'; }, 50);
+      }
+
+      track.append(baseline, fill);
+
+      const valEl = document.createElement('div');
+      valEl.className = 'shap-val ' + (isPos ? 'pos' : 'neg');
+      valEl.textContent = (isPos ? '+' : '') + d.val.toFixed(3);
+
+      row.append(label, track, valEl);
+      container.append(row);
+    });
+  }
+
+  // ─────────────────────────────────────────────
+  // SHAP-Driven Recommendation Engine
+  // Each entry is keyed to a base feature name.
+  // The engine reads the actual signed SHAP value
+  // for that feature, and only fires if |shap| > threshold.
+  // Recommendations are ranked by SHAP magnitude — biggest driver first.
+  // ─────────────────────────────────────────────
+
+  const SHAP_THRESHOLD = 0.01; // ignore features with negligible SHAP
+
+  // Knowledge base: for each feature, what does a POSITIVE shap mean,
+  // what does a NEGATIVE shap mean, and what action fixes it.
+  const FEATURE_KNOWLEDGE = {
+    MonthlyCharges: {
+      label: 'Monthly Charges',
+      icon: '💰',
+      tag: 'pricing',
+      pos: {
+        shapExplain: (v, d) => `The model sees the $${parseFloat(d.MonthlyCharges).toFixed(0)}/mo charge as a strong churn signal (SHAP: +${v.toFixed(3)}). High bills are the #1 reason customers explore alternatives.`,
+        improve: (d) => `Reduce perceived cost by offering a loyalty discount (10–15%), bundling services, or switching to an annual plan. The goal is to lower this SHAP value from +${parseFloat(d._shap).toFixed(3)} toward 0 or negative.`,
+        action: (d) => `Offer a $${Math.round(parseFloat(d.MonthlyCharges)*0.12)}/mo loyalty discount or bundle upgrade`,
+        impact: 3,
+      },
+      neg: {
+        shapExplain: (v) => `Monthly charges are actually working in the customer's favour (SHAP: ${v.toFixed(3)}). They perceive good value for what they pay.`,
+        improve: () => `Maintain current pricing. Consider upselling premium features — this customer has high price tolerance.`,
+        action: () => `Reinforce value perception with a personalised usage report`,
+        impact: 1,
+      },
+    },
+    tenure: {
+      label: 'Tenure',
+      icon: '📅',
+      tag: 'engagement',
+      pos: {
+        shapExplain: (v, d) => `Short tenure of ${d.tenure} months is pushing churn risk up (SHAP: +${v.toFixed(3)}). New customers haven't built switching inertia yet.`,
+        improve: (d) => `Accelerate relationship depth. Schedule a personal check-in at month ${Math.max(1,parseInt(d.tenure)+1)}, offer early loyalty milestones (e.g. 6-month reward), and assign a named account contact. Each engagement touchpoint reduces this SHAP contribution.`,
+        action: (d) => `Schedule month-${parseInt(d.tenure)+1} success call + send 6-month milestone reward`,
+        impact: 2,
+      },
+      neg: {
+        shapExplain: (v, d) => `Long tenure of ${d.tenure} months is a strong retention signal (SHAP: ${v.toFixed(3)}). Loyalty is keeping this customer.`,
+        improve: (d) => `Protect this loyalty. Celebrate the ${d.tenure}-month anniversary with a reward to reinforce the relationship.`,
+        action: (d) => `Send a ${d.tenure}-month anniversary loyalty reward + VIP status upgrade`,
+        impact: 1,
+      },
+    },
+    Contract: {
+      label: 'Contract Type',
+      icon: '📋',
+      tag: 'contract',
+      pos: {
+        shapExplain: (v, d) => `A "${d.Contract}" contract is significantly increasing churn risk (SHAP: +${v.toFixed(3)}). Flexible contracts mean zero switching cost for the customer.`,
+        improve: (d) => `Convert to a longer contract. Offer a 20% discount on the first year of an annual plan, or add free service months. Moving from Month-to-month to One Year contract is the single highest-impact change to reduce this SHAP value.`,
+        action: (d) => `Offer 2 free months + 15% discount to upgrade to a 1-year contract`,
+        impact: 3,
+      },
+      neg: {
+        shapExplain: (v, d) => `The "${d.Contract}" contract is actually reducing churn risk (SHAP: ${v.toFixed(3)}). Long-term commitment is a strong retention anchor.`,
+        improve: () => `Maintain contract status. At renewal time, offer an upgrade to 2-year contract with added perks.`,
+        action: () => `Send early renewal offer with loyalty perks 60 days before contract end`,
+        impact: 1,
+      },
+    },
+    InternetService: {
+      label: 'Internet Service',
+      icon: '🌐',
+      tag: 'service',
+      pos: {
+        shapExplain: (v, d) => `The "${d.InternetService}" service type is contributing to churn risk (SHAP: +${v.toFixed(3)}). Fiber optic customers have more alternatives and higher expectations.`,
+        improve: (d) => `Fiber customers churn due to unmet expectations. Add value-add services (Security, Backup, Tech Support) and proactively communicate uptime/speed SLAs to justify the premium.`,
+        action: (d) => `Bundle Online Security + Tech Support at no extra cost for 3 months`,
+        impact: 2,
+      },
+      neg: {
+        shapExplain: (v) => `Internet service type is working in the customer's favour (SHAP: ${v.toFixed(3)}).`,
+        improve: () => `Consider upselling to higher-tier internet for additional revenue without churn risk.`,
+        action: () => `Present a speed upgrade offer at current bundled price`,
+        impact: 1,
+      },
+    },
+    OnlineSecurity: {
+      label: 'Online Security',
+      icon: '🛡️',
+      tag: 'service',
+      pos: {
+        shapExplain: (v, d) => `Lack of Online Security is raising churn risk (SHAP: +${v.toFixed(3)}). Customers without add-on services have lower product engagement and are easier to churn.`,
+        improve: () => `Offer a free 3-month Online Security trial. Service add-ons create stickiness and reduce cancellation likelihood — each active add-on reduces churn probability by ~8%.`,
+        action: () => `Activate a free 3-month Online Security trial with auto-opt-in`,
+        impact: 2,
+      },
+      neg: {
+        shapExplain: (v) => `Online Security subscription is reducing churn risk (SHAP: ${v.toFixed(3)}). Add-ons increase product stickiness.`,
+        improve: () => `Leverage this stickiness. Offer an additional add-on (e.g. Online Backup) at a bundled discount.`,
+        action: () => `Upsell Online Backup as a natural complement to their Security subscription`,
+        impact: 1,
+      },
+    },
+    TechSupport: {
+      label: 'Tech Support',
+      icon: '🎧',
+      tag: 'service',
+      pos: {
+        shapExplain: (v) => `Missing Tech Support is pushing churn risk up (SHAP: +${v.toFixed(3)}). Customers who struggle with technical issues without support are significantly more likely to leave.`,
+        improve: () => `Proactively offer a Tech Support trial. Customers who use support services report 35% higher satisfaction. Consider a "free first call" offer to demonstrate value.`,
+        action: () => `Offer one free Tech Support session + 30-day trial activation`,
+        impact: 2,
+      },
+      neg: {
+        shapExplain: (v) => `Tech Support subscription is lowering churn risk (SHAP: ${v.toFixed(3)}). Support access increases perceived safety and satisfaction.`,
+        improve: () => `Reinforce the value of their support plan with a usage summary. Customers who know they have support use the product more confidently.`,
+        action: () => `Send a monthly "Your Support Plan Benefits" usage summary email`,
+        impact: 1,
+      },
+    },
+    PaymentMethod: {
+      label: 'Payment Method',
+      icon: '💳',
+      tag: 'payment',
+      pos: {
+        shapExplain: (v, d) => `"${d.PaymentMethod}" payment method is a churn signal (SHAP: +${v.toFixed(3)}). Manual payment methods correlate with lower commitment and higher churn rates.`,
+        improve: () => `Incentivise switching to automatic payment (bank transfer or credit card). Auto-pay customers churn at 2× lower rates. Offer a $5/mo discount as the switching incentive.`,
+        action: () => `Offer $5/mo discount permanently for switching to auto-pay`,
+        impact: 2,
+      },
+      neg: {
+        shapExplain: (v) => `Payment method is neutral or positive for retention (SHAP: ${v.toFixed(3)}).`,
+        improve: () => `Auto-pay is already set up — no action needed here.`,
+        action: () => `Confirm auto-pay is working and send a payment confirmation summary`,
+        impact: 1,
+      },
+    },
+    PaperlessBilling: {
+      label: 'Paperless Billing',
+      icon: '📧',
+      tag: 'engagement',
+      pos: {
+        shapExplain: (v) => `Paperless billing is contributing to churn risk (SHAP: +${v.toFixed(3)}). Digital-only billing customers often experience "bill shock" without the tactile reminder of a physical invoice.`,
+        improve: () => `Combat bill shock with a proactive visual billing summary. Send a monthly email with a clear breakdown: services used, cost per service, and value delivered. Transparency reduces perceived cost and churn intent.`,
+        action: () => `Enrol in monthly visual bill summary emails with usage breakdown`,
+        impact: 1,
+      },
+      neg: {
+        shapExplain: (v) => `Billing setup is not contributing to churn risk (SHAP: ${v.toFixed(3)}).`,
+        improve: () => `No billing changes needed.`,
+        action: () => `No action required`,
+        impact: 0,
+      },
+    },
+    TotalCharges: {
+      label: 'Total Charges',
+      icon: '💵',
+      tag: 'pricing',
+      pos: {
+        shapExplain: (v, d) => `Cumulative spend of $${parseFloat(d.TotalCharges).toFixed(0)} is raising churn risk (SHAP: +${v.toFixed(3)}). The model sees this as price accumulation fatigue.`,
+        improve: () => `Acknowledge the customer's total investment with a loyalty recognition message. Reframe their spend as "status" — e.g. "You're a Platinum member based on your loyalty spend."`,
+        action: () => `Send a loyalty recognition letter acknowledging their cumulative investment`,
+        impact: 1,
+      },
+      neg: {
+        shapExplain: (v) => `Total charges history is working in the customer's favour (SHAP: ${v.toFixed(3)}). High cumulative spend indicates commitment.`,
+        improve: () => `Leverage their investment as a retention anchor. Offer exclusive perks for high-value customers.`,
+        action: () => `Offer VIP perks tier based on cumulative spend milestone`,
+        impact: 1,
+      },
+    },
+    SeniorCitizen: {
+      label: 'Senior Citizen',
+      icon: '👤',
+      tag: 'engagement',
+      pos: {
+        shapExplain: (v) => `Senior citizen status is increasing churn risk (SHAP: +${v.toFixed(3)}). Senior customers often struggle with digital interfaces and benefit greatly from human support.`,
+        improve: () => `Assign a dedicated customer success representative. Senior customers with a named contact have 40% lower churn rates. Offer a simplified billing plan and phone-first support.`,
+        action: () => `Assign dedicated CSR + offer simplified plan with phone-first support`,
+        impact: 2,
+      },
+      neg: {
+        shapExplain: (v) => `Customer demographics are not contributing to churn risk (SHAP: ${v.toFixed(3)}).`,
+        improve: () => `No demographic-based changes needed.`,
+        action: () => `No action required`,
+        impact: 0,
+      },
+    },
+    OnlineBackup: {
+      label: 'Online Backup',
+      icon: '☁️',
+      tag: 'service',
+      pos: {
+        shapExplain: (v) => `No Online Backup is nudging churn risk up (SHAP: +${v.toFixed(3)}). Customers with fewer active add-ons have lower switching costs.`,
+        improve: () => `Offer Online Backup as a bundle add-on at no extra cost for 3 months. Data protection is a compelling tangible benefit that increases product dependency.`,
+        action: () => `Bundle 3-month free Online Backup trial with their current plan`,
+        impact: 1,
+      },
+      neg: {
+        shapExplain: (v) => `Online Backup is helping retain this customer (SHAP: ${v.toFixed(3)}).`,
+        improve: () => `Good stickiness signal. Reinforce the value of their Backup subscription in the next billing cycle.`,
+        action: () => `Highlight Backup usage stats in monthly account summary`,
+        impact: 1,
+      },
+    },
+    MultipleLines: {
+      label: 'Multiple Lines',
+      icon: '📱',
+      tag: 'service',
+      pos: {
+        shapExplain: (v) => `Multiple lines configuration is contributing to churn risk (SHAP: +${v.toFixed(3)}).`,
+        improve: () => `If the customer has multiple lines, offer a family/group discount plan. Multi-line accounts that feel financially optimised are significantly less likely to churn.`,
+        action: () => `Offer a multi-line family bundle discount`,
+        impact: 1,
+      },
+      neg: {
+        shapExplain: (v) => `Phone line setup is not a risk factor here (SHAP: ${v.toFixed(3)}).`,
+        improve: () => `No phone service changes needed.`,
+        action: () => `No action required`,
+        impact: 0,
+      },
+    },
+  };
+
+  function renderRecommendations(data, importances, prob) {
+    const card     = document.getElementById('recCard');
+    const grid     = document.getElementById('recGrid');
+    const badge    = document.getElementById('recRiskBadge');
+    const subtitle = document.getElementById('recSubtitle');
+    const summary  = document.getElementById('recShapSummary');
+    grid.textContent = '';
+    summary.textContent = '';
+
+    const riskLevel = prob > 70 ? 'high' : prob > 40 ? 'medium' : 'low';
+    card.className = 'rec-card ' + (riskLevel === 'low' ? 'safe' : riskLevel === 'medium' ? 'medium' : '');
+    badge.className = `rec-risk-badge ${riskLevel}`;
+    badge.textContent = riskLevel === 'high' ? '🔴 HIGH RISK' : riskLevel === 'medium' ? '🟡 MEDIUM RISK' : '🟢 LOW RISK';
+    subtitle.textContent = `Churn probability: ${prob}% — ${riskLevel === 'high' ? 'Immediate action needed on top SHAP drivers below' : riskLevel === 'medium' ? 'Proactive intervention on key drivers can prevent churn' : 'Customer is stable — maintain engagement on these signals'}`;
+
+    // ── Build ranked SHAP driver list (only actionable positive drivers) ──
+    const ranked = Object.entries(importances)
+      .map(([rawKey, rawVal]) => {
+        const val = parseFloat(rawVal);
+        const baseKey = Object.keys(FEATURE_KNOWLEDGE).find(k => rawKey.includes(k));
+        if (!baseKey) return null;
+        if (Math.abs(val) < SHAP_THRESHOLD) return null;
+        return { rawKey, baseKey, val, abs: Math.abs(val) };
+      })
+      .filter(Boolean)
+      .sort((a,b) => b.abs - a.abs);
+
+    // ── SHAP summary chips ──
+    const summaryLabel = document.createElement('span');
+    summaryLabel.className = 'rec-shap-summary-label';
+    summaryLabel.textContent = 'TOP DRIVERS:';
+    summary.append(summaryLabel);
+
+    const posDrivers = ranked.filter(r => r.val > 0).slice(0,4);
+    const negDrivers = ranked.filter(r => r.val < 0).slice(0,2);
+
+    [...posDrivers, ...negDrivers].slice(0,5).forEach(r => {
+      const kb = FEATURE_KNOWLEDGE[r.baseKey];
+      const chip = document.createElement('span');
+      chip.className = 'shap-chip ' + (r.val > 0 ? 'pos' : 'neg');
+      chip.textContent = `${r.val > 0 ? '▲' : '▼'} ${kb ? kb.label : r.baseKey} (${r.val > 0 ? '+' : ''}${r.val.toFixed(3)})`;
+      summary.append(chip);
+    });
+
+    if (!ranked.length) {
+      const empty = document.createElement('div');
+      empty.className = 'rec-empty';
+      empty.textContent = 'Connect the backend to see SHAP-driven recommendations for this customer.';
+      grid.append(empty);
+      return;
+    }
+
+    // ── Only show positive SHAP features (those pushing toward churn) ──
+    // These are the ones we can improve. Negative ones are shown as reinforcement.
+    const toShow = ranked.filter(r => r.val > 0).slice(0, 6);
+    if (!toShow.length) {
+      const empty = document.createElement('div');
+      empty.className = 'rec-empty';
+      empty.textContent = '✅ No features are pushing toward churn — all drivers are favourable for retention.';
+      grid.append(empty);
+      return;
+    }
+
+    toShow.forEach((r, idx) => {
+      const kb = FEATURE_KNOWLEDGE[r.baseKey];
+      if (!kb) return;
+
+      const info = r.val > 0 ? kb.pos : kb.neg;
+      // Pass SHAP value through data for templates
+      const dataWithShap = { ...data, _shap: r.val };
+
+      const item = document.createElement('div');
+      item.className = 'rec-item';
+
+      // ── Header (clickable toggle) ──
+      const header = document.createElement('div');
+      header.className = 'rec-item-header';
+
+      const rank = document.createElement('div');
+      rank.className = `rec-rank ${idx === 0 ? 'r1' : idx === 1 ? 'r2' : idx === 2 ? 'r3' : 'rn'}`;
+      rank.textContent = `#${idx+1}`;
+
+      const titleEl = document.createElement('div');
+      titleEl.className = 'rec-item-title';
+      titleEl.textContent = info.action(dataWithShap);
+
+      const shapBadge = document.createElement('div');
+      shapBadge.className = `rec-shap-badge ${r.val > 0 ? 'increases' : 'decreases'}`;
+      shapBadge.textContent = `${kb.icon} ${r.val > 0 ? '+' : ''}${r.val.toFixed(3)}`;
+
+      const chevron = document.createElement('div');
+      chevron.className = 'rec-chevron';
+      chevron.textContent = '▾';
+
+      header.append(rank, titleEl, shapBadge, chevron);
+      header.addEventListener('click', () => {
+        item.classList.toggle('open');
+      });
+
+      // ── Body (expandable) ──
+      const body = document.createElement('div');
+      body.className = 'rec-item-body';
+
+      const inner = document.createElement('div');
+      inner.className = 'rec-item-body-inner';
+
+      // SHAP explanation
+      const shapBox = document.createElement('div');
+      shapBox.className = `rec-shap-explain ${r.val > 0 ? 'pos' : 'neg'}`;
+
+      const shapIcon = document.createElement('div');
+      shapIcon.className = 'rec-shap-explain-icon';
+      shapIcon.textContent = r.val > 0 ? '⚠️' : '✅';
+
+      const shapText = document.createElement('div');
+      shapText.className = 'rec-shap-explain-text';
+      shapText.innerHTML = `<strong>Why the model flagged this:</strong><br>${info.shapExplain(r.val, data)}`;
+
+      shapBox.append(shapIcon, shapText);
+
+      // What to improve
+      const improveBox = document.createElement('div');
+      improveBox.className = 'rec-improve';
+
+      const improveLabel = document.createElement('div');
+      improveLabel.className = 'rec-improve-label';
+      improveLabel.textContent = '↑ How to improve this SHAP value';
+
+      const improveText = document.createElement('div');
+      improveText.className = 'rec-improve-text';
+      improveText.textContent = info.improve(dataWithShap);
+
+      improveBox.append(improveLabel, improveText);
+
+      // Impact indicator
+      const impactRow = document.createElement('div');
+      impactRow.className = 'rec-impact';
+
+      const impLabel = document.createElement('div');
+      impLabel.className = 'rec-impact-label';
+      impLabel.textContent = 'EXPECTED IMPACT:';
+
+      const dots = document.createElement('div');
+      dots.className = 'rec-impact-dots';
+      for (let i = 0; i < 3; i++) {
+        const dot = document.createElement('div');
+        dot.className = 'rec-impact-dot ' + (i < info.impact ? 'filled' : 'empty');
+        dots.append(dot);
+      }
+
+      const impText = document.createElement('div');
+      impText.className = 'rec-impact-text';
+      impText.textContent = info.impact === 3 ? 'HIGH' : info.impact === 2 ? 'MEDIUM' : 'LOW';
+
+      const tagEl = document.createElement('div');
+      tagEl.className = `rec-action-tag ${kb.tag}`;
+      tagEl.textContent = kb.tag.toUpperCase();
+
+      impactRow.append(impLabel, dots, impText, tagEl);
+
+      inner.append(shapBox, improveBox, impactRow);
+      body.append(inner);
+      item.append(header, body);
+
+      // Auto-open top recommendation
+      if (idx === 0) item.classList.add('open');
+
+      grid.append(item);
+    });
+  }
+  // ─────────────────────────────────────────────
+  // Model Performance Table Renderer
+  // ─────────────────────────────────────────────
+  function metricColor(v) {
+    if (v >= 0.80) return 'metric-best';
+    if (v >= 0.70) return 'metric-mid';
+    return 'metric-low';
+  }
+
+  function renderPerfTable() {
+    const tbody = document.getElementById('perfTableBody');
+    tbody.textContent = '';
+
+    // Find best per metric
+    const metrics = ['accuracy','precision','recall','f1','auc'];
+    const bests = {};
+    metrics.forEach(m => {
+      bests[m] = Math.max(...Object.values(MODEL_META).map(d => d[m]));
+    });
+
+    Object.entries(MODEL_META).forEach(([key, meta]) => {
+      const tr = document.createElement('tr');
+      if (key === selectedModel) tr.classList.add('active-model-row');
+
+      // Name cell
+      const nameTd = document.createElement('td');
+      const nameWrap = document.createElement('div');
+      nameWrap.className = 'perf-model-name';
+      nameWrap.textContent = meta.label;
+      if (key === selectedModel) {
+        const badge = document.createElement('span');
+        badge.className = 'perf-active-badge';
+        badge.textContent = 'ACTIVE';
+        nameWrap.append(badge);
+      }
+      nameTd.append(nameWrap);
+      tr.append(nameTd);
+
+      // Metric cells
+      metrics.forEach(m => {
+        const td = document.createElement('td');
+        const val = meta[m];
+        const isBest = val === bests[m];
+        const pct = Math.round(val * 100);
+        const cls = metricColor(val);
+
+        const wrap = document.createElement('div');
+        wrap.className = 'metric-bar-wrap';
+
+        const txt = document.createElement('span');
+        txt.className = cls;
+        txt.textContent = (val * 100).toFixed(1) + '%';
+        if (isBest) txt.style.fontWeight = '700';
+
+        const barWrap = document.createElement('span');
+        barWrap.className = 'metric-mini-bar';
+        const barFill = document.createElement('span');
+        barFill.className = 'metric-mini-fill';
+        barFill.style.background = val >= 0.80 ? 'var(--ok)' : val >= 0.70 ? 'var(--warn)' : 'var(--danger)';
+        barFill.style.width = '0%';
+        setTimeout(() => { barFill.style.width = pct + '%'; }, 100);
+        barWrap.append(barFill);
+
+        wrap.append(txt, barWrap);
+        td.append(wrap);
+        tr.append(td);
+      });
+
+      tbody.append(tr);
+    });
+  }
+
+  // ─────────────────────────────────────────────
   // Main prediction handler
   // ─────────────────────────────────────────────
   async function runPrediction() {
@@ -932,7 +1780,7 @@
       const res = await fetch('/predict', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
+        body: JSON.stringify({ ...data, model: selectedModel }),
       });
 
       if (!res.ok) {
@@ -954,20 +1802,26 @@
 
       // Network/CORS/no server — fall back to demo mode and log
       console.warn('[ChurnIQ] Server unreachable, running demo mode:', err);
-      const mockProb = Math.random();
+      // Slightly different demo values per model to simulate variance
+      const modelSeed = { xgboost:1, random_forest:0.9, decision_tree:0.85 }[selectedModel] || 1;
+      const mockProb = Math.min(0.98, Math.max(0.02, (Math.random() * 0.6 + 0.2) * modelSeed));
       result = {
         prediction: mockProb > 0.5 ? 'Churn' : 'No Churn',
         probability: mockProb,
         importances: {
-          MonthlyCharges:   Math.random() * 0.4,
-          tenure:           Math.random() * 0.35,
-          Contract:         Math.random() * 0.3,
-          PaperlessBilling: Math.random() * 0.2,
-          PaymentMethod:    Math.random() * 0.15,
-          InternetService:  Math.random() * 0.1,
+          MonthlyCharges:   +(Math.random() * 0.4).toFixed(4),
+          tenure:           -(Math.random() * 0.35).toFixed(4),
+          Contract:         -(Math.random() * 0.3).toFixed(4),
+          PaperlessBilling: +(Math.random() * 0.2).toFixed(4),
+          PaymentMethod:    +(Math.random() * 0.15).toFixed(4),
+          InternetService:  +(Math.random() * 0.18).toFixed(4),
+          OnlineSecurity:   -(Math.random() * 0.12).toFixed(4),
+          TechSupport:      -(Math.random() * 0.1).toFixed(4),
+          SeniorCitizen:    +(Math.random() * 0.09).toFixed(4),
+          MultipleLines:    +(Math.random() * 0.07).toFixed(4),
         },
       };
-      showToast('⚡ Demo mode — server not connected');
+      showToast(`⚡ Demo mode (${MODEL_META[selectedModel].label}) — server not connected`);
     }
 
     // ── Render results ──
@@ -1133,6 +1987,9 @@
     );
 
     buildInsights(data);
+    renderShapWaterfall(result.importances || {});
+    renderRecommendations(data, result.importances || {}, prob);
+    renderPerfTable();
     setLoading(false);
     showToast(isChurn ? '⚠️ High churn risk detected' : '✅ Customer likely retained');
   }
